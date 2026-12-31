@@ -1,5 +1,5 @@
-import * as D from './data.js?v=15';
-import { icon } from './icons.js?v=15';
+import * as D from './data.js?v=16';
+import { icon } from './icons.js?v=16';
 
 export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
   const runs=state.runs.filter(r=>!r.archived);
@@ -67,7 +67,6 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
       body+=sectionHead('Read next','runs','Library')+
         '<p class="home-rec-source">Finished <strong>'+esc(rec.source.title)+'</strong>'+(rec.pathLabel?' · '+esc(rec.pathLabel):'')+'</p>'+
         '<div class="rec-list home-rec-list">'+rec.items.map(item=>{
-          const herald='https://www.comicbookherald.com/?s='+encodeURIComponent(item.title+' reading order');
           const marker=item.kind==='path'?String(item.step):item.kind==='library'?'✓':'★';
           const kind=item.kind==='path'?(item.step===1?'Direct follow-up':'Step '+item.step+' on the path'):item.kind==='library'?'Already in your library':'More in this universe';
           const actions=item.inLibrary
@@ -79,7 +78,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
             '<p class="rec-kind"><i class="rec-dot" aria-hidden="true"></i>'+esc(kind)+(item.detail?' · '+esc(item.detail):'')+'</p>'+
             '<h3 class="rec-title">'+esc(item.title)+'</h3>'+(item.creator?'<p class="rec-creator">'+esc(item.creator)+'</p>':'')+
             '<p class="rec-why">'+esc(item.why)+'</p>'+
-            '<div class="rec-actions">'+actions+'<a class="home-outline rec-btn" href="'+esc(herald)+'" target="_blank" rel="noopener">Herald order</a></div></div></article>';
+            '<div class="rec-actions">'+actions+'</div></div></article>';
         }).join('')+'</div>';
     }
     if(shelf.length) body+=sectionHead('TBR shelf','shelf','View all ('+tbrCount+')')+rail(shelf,'shelf');

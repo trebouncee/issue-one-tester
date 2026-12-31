@@ -222,7 +222,7 @@ export async function lookupBarcodeOnline(code) {
     return {
       title: String(item.title).replace(/\s+/g, ' ').trim().slice(0, 120),
       publisher: String(item.brand || '').trim(),
-      source: 'UPCitemdb'
+      source: 'Issue One match'
     };
   } catch (_) {
     return null;
@@ -249,12 +249,12 @@ export async function lookupTitleOnline(query) {
   try {
     const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q + ' comic')}&maxResults=5`, { signal: AbortSignal.timeout(7000) });
     if (r.ok) { const d = await r.json(); const it = (d.items||[]).find(x=>x.volumeInfo?.imageLinks?.thumbnail) || d.items?.[0];
-      if (it) { const v=it.volumeInfo; return { title:v.title||q, creator:(v.authors||[]).join(', '), cover:(v.imageLinks?.thumbnail||'').replace('http:','https:'), source:'Google Books' }; } }
+      if (it) { const v=it.volumeInfo; return { title:v.title||q, creator:(v.authors||[]).join(', '), cover:(v.imageLinks?.thumbnail||'').replace('http:','https:'), source:'Issue One match' }; } }
   } catch (_) {}
   try {
     const r = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=5&fields=title,author_name,cover_i`, { signal: AbortSignal.timeout(7000) });
     if (r.ok) { const d = await r.json(); const it=(d.docs||[])[0];
-      if (it) return { title:it.title||q, creator:(it.author_name||[]).join(', '), cover:it.cover_i?`https://covers.openlibrary.org/b/id/${it.cover_i}-L.jpg`:'', source:'Open Library' }; }
+      if (it) return { title:it.title||q, creator:(it.author_name||[]).join(', '), cover:it.cover_i?`https://covers.openlibrary.org/b/id/${it.cover_i}-L.jpg`:'', source:'Issue One match' }; }
   } catch (_) {}
   return null;
 }

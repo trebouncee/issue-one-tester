@@ -1,4 +1,4 @@
-import { lookupBarcodeOnline } from './scanner.js?v=15';
+import { lookupBarcodeOnline } from './scanner.js?v=16';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -44,10 +44,10 @@ export async function lookupCandidate(query, upc='') {
   if (!query) return null;
   const google=await fetchJSON('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(query)+'&maxResults=5');
   const v=google?.items?.find(i=>i.volumeInfo?.imageLinks?.thumbnail)?.volumeInfo || google?.items?.[0]?.volumeInfo;
-  if(v?.title) return {title:v.title,author:(v.authors||[]).join(', '),cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:'),source:'Google Books'};
+  if(v?.title) return {title:v.title,author:(v.authors||[]).join(', '),cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:'),source:'Issue One match'};
   const lib=await fetchJSON('https://openlibrary.org/search.json?q='+encodeURIComponent(query)+'&limit=5&fields=title,author_name,cover_i');
   const d=lib?.docs?.[0];
-  return d?{title:d.title,author:(d.author_name||[]).join(', '),cover:d.cover_i?'https://covers.openlibrary.org/b/id/'+d.cover_i+'-L.jpg':'',source:'Open Library'}:null;
+  return d?{title:d.title,author:(d.author_name||[]).join(', '),cover:d.cover_i?'https://covers.openlibrary.org/b/id/'+d.cover_i+'-L.jpg':'',source:'Issue One match'}:null;
 }
 
 let ocrModule;
@@ -119,7 +119,7 @@ export function openAutoImport(onAdd) {
         (q.segment?'<details><summary>Crop this segment</summary>'+['Left','Top','Right','Bottom'].map((side,i)=>'<label>'+side+' <input type="range" min="0" max="100" data-crop="'+i+'" value="'+(q.crop?.[i] ?? (i<2?0:100))+'"></label>').join('')+'<button class="btn btn-ghost" data-i="crop-read">Read crop</button></details>':'')+
         '<label>Destination<select data-field="dest">'+['Library','TBR','Pull'].map(d=>'<option '+(q.dest===d?'selected':'')+'>'+d+'</option>').join('')+'</select></label>'+
         '<div class="import-actions"><button class="btn btn-ghost" data-i="lookup">Look up</button>'+(q.segment?'<button class="btn btn-ghost" data-i="reread">Read rotated</button>':'')+'<button class="btn btn-ghost" data-i="accept">Accept</button><button class="btn btn-ghost" data-i="reject">Reject</button></div>'+
-        '<div class="import-actions">'+[['Herald','https://www.comicbookherald.com/?s='],['YouTube','https://www.youtube.com/results?search_query='],['Comic Vine','https://comicvine.gamespot.com/search/?q='],['Metron','https://metron.cloud/search/?q=']].map(([name,url])=>'<a target="_blank" rel="noopener" href="'+url+encodeURIComponent(q.title)+'">'+name+'</a>').join('')+'</div></article>').join(''):'';
+        '</article>').join(''):'';
   }
   function addCandidate(c) {queue.push({...c,id:++serial,dest:'Library',decision:'Pending'});}
   async function load(file) {

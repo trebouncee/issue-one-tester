@@ -1,11 +1,11 @@
-import * as D from './data.js?v=15';
-import * as T from './templates.js?v=15';
-import { Store } from './store.js?v=15';
-import { icon } from './icons.js?v=15';
-import { createDictation } from './voice.js?v=15';
-import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=15';
-import { applyRunAccent } from './theme.js?v=15';
-import { openAutoImport } from './auto-import.js?v=15';
+import * as D from './data.js?v=16';
+import * as T from './templates.js?v=16';
+import { Store } from './store.js?v=16';
+import { icon } from './icons.js?v=16';
+import { createDictation } from './voice.js?v=16';
+import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=16';
+import { applyRunAccent } from './theme.js?v=16';
+import { openAutoImport } from './auto-import.js?v=16';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats' };
@@ -126,7 +126,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=15', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=16', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
@@ -1020,11 +1020,11 @@ async function handleClick(event) {
       if (!q) { if (status) status.textContent = 'Type a title or UPC first.'; break; }
       if (status) status.textContent = 'Looking up public catalogs…';
       const hit = await (/^\d{8,}$/.test(q.replace(/[^0-9]/g,'')) ? lookupBarcodeOnline(q) : lookupTitleOnline(q)).catch(()=>null);
-      if (!hit) { if (status) status.textContent = 'No catalog match — try Comic Book Herald / YouTube links, then confirm manually.'; break; }
+      if (!hit) { if (status) status.textContent = 'No match found — check the title/UPC, then confirm manually.'; break; }
       if (input && hit.title) input.value = hit.title;
       const creator = document.querySelector('input[name="creator"]'); if (creator && hit.creator) creator.value = hit.creator;
       if (hit.cover) { ui.quick = ui.quick || {}; ui.quick.coverData = hit.cover; const prev=document.querySelector('#quick-cover-preview'); if(prev){ const box=prev.querySelector('.cover-box'); if(box){ box.classList.remove('is-broken'); let img=box.querySelector('img.cover-img'); if(!img){ img=document.createElement('img'); img.className='cover-img'; img.alt='Selected cover preview'; box.prepend(img); } img.src=hit.cover; } const hint=prev.querySelector('.field-hint'); if(hint) hint.textContent='Cover found — check it, then tap Add to confirm.'; } }
-      if (status) status.textContent = `Match from ${hit.source}: “${hit.title}”. Check it, then tap Add to confirm.`;
+      if (status) status.textContent = `Match found: “${hit.title}”. Check it, then tap Add to confirm.`;
       break;
     }
     case 'open-auto-import': {
@@ -1923,9 +1923,3 @@ try {
   </div>`;
 }
 
-document.addEventListener('input', (e) => {
-  if (e.target?.id !== 'quick-title-input') return;
-  const q = encodeURIComponent((e.target.value || 'comic').trim() + ' reading order');
-  const map = { herald:`https://www.comicbookherald.com/?s=${q}`, youtube:`https://www.youtube.com/results?search_query=${q}`, vine:`https://comicvine.gamespot.com/search/?q=${encodeURIComponent(e.target.value||'comic')}`, metron:`https://metron.cloud/search/?q=${encodeURIComponent(e.target.value||'comic')}` };
-  document.querySelectorAll('[data-lookup-link]').forEach(a=>{ const u=map[a.dataset.lookupLink]; if(u) a.href=u; });
-});

@@ -1,6 +1,6 @@
-import { icon } from './icons.js?v=15';
-import { homeDashboard } from './home.js?v=15';
-import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=15';
+import { icon } from './icons.js?v=16';
+import { homeDashboard } from './home.js?v=16';
+import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=16';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
   activeRuns, archivedRuns, runsByLane, nextMainRun, nextPlannedSequenceItem, sideLaneRuns,
@@ -9,7 +9,7 @@ import {
   getShelfItem, countedIssues, childIssues, physicalRuns, shelfStatusOfRun, isPhysicalRun,
   linkedRuns, combinedGroupProgress, linkCandidates, progressEntities,
   nextReads, recommendationsForRun, isFinishedRun
-} from './data.js?v=15';
+} from './data.js?v=16';
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -17,7 +17,7 @@ export function esc(value) {
 
 const LOGO_SRC = LOGO;
 const BUCKET_ART = { characters: BUCKET_CHARACTERS, universes: BUCKET_UNIVERSES, storylines: BUCKET_STORYLINES };
-const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=15';
+const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=16';
 function logoMark(cls = 'empty-logo') {
   return `<span class="${cls}" aria-hidden="true"><img src="${LOGO_SRC}" alt=""></span>`;
 }
@@ -57,14 +57,11 @@ export function nextReadsHTML(state, { run = null, limit = 6, heading = 'Read ne
     const marker = item.kind === 'path' ? String(item.step) : item.kind === 'library' ? '✓' : '★';
     const kindLabel = item.kind === 'path' ? (item.step === 1 ? 'Direct follow-up' : `Step ${item.step} on the path`)
       : item.kind === 'library' ? 'Already in your library' : 'More in this universe';
-    const herald = `https://www.comicbookherald.com/?s=${encodeURIComponent(`${item.title} reading order`)}`;
     const actions = item.inLibrary
-      ? `<button type="button" class="btn btn-primary btn-sm" data-action="open-run" data-run="${esc(item.inLibrary)}">Open in Library</button>
-         <a class="btn btn-ghost btn-sm" href="${esc(herald)}" target="_blank" rel="noopener">Herald order</a>`
+      ? `<button type="button" class="btn btn-primary btn-sm" data-action="open-run" data-run="${esc(item.inLibrary)}">Open in Library</button>`
       : `<button type="button" class="btn btn-primary btn-sm" data-action="rec-add" data-rec-mode="run" data-rec-title="${esc(item.title)}" data-rec-creator="${esc(item.creator)}" data-rec-category="${esc(item.category)}" data-rec-note="${esc(`Read next after ${rec.source.title} — ${item.why}`)}">${icon('plus')} Library</button>
          <button type="button" class="btn btn-ghost btn-sm" data-action="rec-add" data-rec-mode="pull" data-rec-title="${esc(item.title)}" data-rec-note="${esc(`Read next after ${rec.source.title}`)}">Pull</button>
-         <button type="button" class="btn btn-ghost btn-sm" data-action="rec-add" data-rec-mode="shelf" data-rec-title="${esc(item.title)}" data-rec-note="${esc(`Read next after ${rec.source.title}`)}">TBR</button>
-         <a class="btn btn-ghost btn-sm" href="${esc(herald)}" target="_blank" rel="noopener">Herald order</a>`;
+         <button type="button" class="btn btn-ghost btn-sm" data-action="rec-add" data-rec-mode="shelf" data-rec-title="${esc(item.title)}" data-rec-note="${esc(`Read next after ${rec.source.title}`)}">TBR</button>`;
     return `<article class="rec-card">
       <span class="rec-marker" aria-hidden="true">${esc(marker)}</span>
       <div class="rec-main">
@@ -1257,7 +1254,7 @@ export function quickAddHTML(state, ui) {
           ${pre.barcode ? `<input type="hidden" name="barcode" value="${esc(pre.barcode)}"><p class="field-hint">Scanned code: ${esc(pre.barcode)}</p>` : ''}
           ${quickCoverPreview(ui, pre.title)}
         ` : ''}
-        <div class="lookup-box" aria-label="Find it online"><label class="form-field"><span>UPC (optional)</span><input id="lookup-upc" type="text" inputmode="numeric" autocomplete="off" placeholder="Enter barcode digits"></label><p class="field-hint"><strong>Find it online</strong> — type a title/UPC, look it up, confirm before adding. Covers/metadata from public catalogs; reading orders via Comic Book Herald.</p><div class="lookup-links"><button type="button" class="btn btn-ghost btn-sm" data-action="lookup-title">Look up cover &amp; details</button><a class="btn btn-ghost btn-sm" data-lookup-link="herald" target="_blank" rel="noopener" href="https://www.comicbookherald.com/?s=comic+reading+order">Comic Book Herald order</a><a class="btn btn-ghost btn-sm" data-lookup-link="youtube" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=comic+reading+order">YouTube guide</a><a class="btn btn-ghost btn-sm" data-lookup-link="vine" target="_blank" rel="noopener" href="https://comicvine.gamespot.com/search/?q=comic">Comic Vine</a><a class="btn btn-ghost btn-sm" data-lookup-link="metron" target="_blank" rel="noopener" href="https://metron.cloud/search/?q=comic">Metron</a></div><p class="field-hint" id="lookup-status" role="status" aria-live="polite"></p></div><div class="sheet-actions">
+        <div class="lookup-box" aria-label="Find it online"><label class="form-field"><span>UPC (optional)</span><input id="lookup-upc" type="text" inputmode="numeric" autocomplete="off" placeholder="Enter barcode digits"></label><p class="field-hint"><strong>Find it online</strong> — type a title/UPC, look it up, confirm before adding. Issue One checks behind the scenes and fills in what it finds.</p><div class="lookup-links"><button type="button" class="btn btn-ghost btn-sm" data-action="lookup-title">Look up cover &amp; details</button></div><p class="field-hint" id="lookup-status" role="status" aria-live="polite"></p></div><div class="sheet-actions">
           <button type="button" class="btn btn-ghost" data-action="close-quick">Cancel</button>
           <button type="submit" class="btn btn-primary">${icon('plus')} ${mode === 'pull' ? 'Add to pull list' : mode === 'shelf' ? 'Add to shelf' : 'Add run'}</button>
         </div>
