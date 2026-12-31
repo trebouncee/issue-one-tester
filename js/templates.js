@@ -1,5 +1,6 @@
-import { icon } from './icons.js?v=8';
-import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=12';
+import { icon } from './icons.js?v=13';
+import { homeDashboard } from './home.js?v=13';
+import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=13';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
   activeRuns, archivedRuns, runsByLane, nextMainRun, nextPlannedSequenceItem, sideLaneRuns,
@@ -7,7 +8,7 @@ import {
   formatRelativeDay, daysUntil, formatTimestampShort, formatDateTime, sanitizeCoverUrl,
   getShelfItem, countedIssues, childIssues, physicalRuns, shelfStatusOfRun, isPhysicalRun,
   linkedRuns, combinedGroupProgress, linkCandidates, progressEntities
-} from './data.js?v=8';
+} from './data.js?v=13';
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -15,7 +16,7 @@ export function esc(value) {
 
 const LOGO_SRC = LOGO;
 const BUCKET_ART = { characters: BUCKET_CHARACTERS, universes: BUCKET_UNIVERSES, storylines: BUCKET_STORYLINES };
-const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=8';
+const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=13';
 function logoMark(cls = 'empty-logo') {
   return `<span class="${cls}" aria-hidden="true"><img src="${LOGO_SRC}" alt=""></span>`;
 }
@@ -75,6 +76,7 @@ function navCount(state, key) {
 }
 
 const NAV = [
+  { key: 'home', label: 'Home', icon: 'home' },
   { key: 'runs', label: 'Library', icon: 'library' },
   { key: 'pull', label: 'Pull', icon: 'pull' },
   { key: 'shelf', label: 'TBR', icon: 'shelf' },
@@ -82,6 +84,7 @@ const NAV = [
 ];
 
 const MOBILE_TABS = [
+  { key: 'home', label: 'Home', icon: 'home' },
   { key: 'runs', label: 'Library', icon: 'library' },
   { key: 'pull', label: 'Pull', icon: 'pull' },
   { key: 'shelf', label: 'TBR', icon: 'shelf' },
@@ -99,7 +102,6 @@ export function sidebarHTML(state, ui) {
   </nav>
   <div class="rail-tools">
     <p class="rail-label">Tools</p>
-    <a class="rail-tool" href="#home">${icon('home')}<span>Home</span></a>
     <a class="rail-tool" href="#stats">${icon('stats')}<span>Stats</span></a>
     <button type="button" class="rail-tool" data-action="open-quick">${icon('plus')}<span>Quick add</span></button>
     <button type="button" class="rail-tool" data-action="open-scan">${icon('scan')}<span>Scan to add</span></button>
@@ -115,8 +117,8 @@ export function sidebarHTML(state, ui) {
 
 export function topbarHTML(state, ui) {
   const onSearch = ui.route === 'search';
-  return `<button type="button" class="icon-btn header-btn header-back" data-action="header-back" aria-label="${ui.route === 'home' ? 'Back to top' : 'Back to home'}">${icon('chevronLeft')}</button>
-  <a class="header-brand" href="#home" aria-label="Issue 1 home">${logoMark('header-logo')}<span class="header-title">ISSUE 1</span></a>
+  return `<a class="header-book" href="#home" aria-label="Issue One home">${logoMark('header-logo')}</a>
+  <a class="header-brand" href="#home" aria-label="Issue One home"><span class="comic-wordmark" aria-hidden="true"><span>ISSUE</span><b>ONE</b></span></a>
   <button type="button" class="icon-btn header-btn header-search ${onSearch ? 'is-active' : ''}" data-action="header-search" aria-label="Search" ${onSearch ? 'aria-current="page"' : ''}>${icon('search')}</button>`;
 }
 
@@ -124,7 +126,7 @@ export function bottomNavHTML(state, ui) {
   return MOBILE_TABS.map((n) => {
     const active = ui.route === n.key;
     return `<a class="tab-item tab-item-${n.key} ${active ? 'is-active' : ''}" href="#${n.key}" ${active ? 'aria-current="page"' : ''}>
-      <span class="tab-icon" aria-hidden="true"></span>
+      <span class="tab-icon" aria-hidden="true">${icon(n.icon)}</span>
       <span class="tab-label">${n.label}</span>
       ${n.key === 'pull' && navCount(state, 'pull') ? `<span class="tab-dot" aria-hidden="true"></span>` : ''}
     </a>`;
@@ -350,29 +352,7 @@ function trialBanner(state) {
 }
 
 export function homeViewHTML(state, ui) {
-  const stats = computeStats(state);
-  return `<section class="view home-view" aria-labelledby="home-title">
-    <header class="view-head home-head">
-      <div>
-        <p class="eyebrow">${ui.todayLabel || 'Main line'}</p>
-        <h1 id="home-title" class="display-xl">Next Issue</h1>
-      </div>
-      <div class="streak-chip" title="Current check-off streak">${icon('spark')}<span><strong>${stats.currentStreak}</strong> day streak</span></div>
-    </header>
-    ${heroHTML(state, ui)}
-    ${sequenceHTML(state, ui)}
-    <div class="home-ledger-grid">
-      ${pullPreviewHTML(state)}
-      ${shelfPreviewHTML(state)}
-    </div>
-    ${trialBanner(state)}
-    <div class="home-tools" aria-label="Tools">
-      <button type="button" class="btn btn-ghost btn-sm" data-action="open-notifications">${bellMark()} Notifications</button>
-      <button type="button" class="btn btn-ghost btn-sm" data-action="open-scan">${icon('scan')} Scan</button>
-      <button type="button" class="btn btn-ghost btn-sm" data-action="open-quick">${icon('plus')} Add</button>
-      <button type="button" class="btn btn-ghost btn-sm" data-action="open-data">${icon('sync')} Data &amp; sync</button>
-    </div>
-  </section>`;
+  return homeDashboard(state, ui, { esc, coverBox, logoMark });
 }
 
 // ---------- Runs ----------

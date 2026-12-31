@@ -1,11 +1,11 @@
-import * as D from './data.js?v=8';
-import * as T from './templates.js?v=12';
-import { Store } from './store.js?v=8';
-import { icon } from './icons.js?v=8';
-import { createDictation } from './voice.js?v=8';
-import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=8';
-import { applyRunAccent } from './theme.js?v=8';
-import { openAutoImport } from './auto-import.js?v=11';
+import * as D from './data.js?v=13';
+import * as T from './templates.js?v=13';
+import { Store } from './store.js?v=13';
+import { icon } from './icons.js?v=13';
+import { createDictation } from './voice.js?v=13';
+import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=13';
+import { applyRunAccent } from './theme.js?v=13';
+import { openAutoImport } from './auto-import.js?v=13';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats' };
@@ -51,7 +51,7 @@ let pendingHeroStage = null;
 
 function routeFromHash() {
   const h = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
-  return ROUTES.includes(h) ? h : 'runs';
+  return ROUTES.includes(h) ? h : 'home';
 }
 
 function init() {
@@ -126,7 +126,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=12', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=13', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
@@ -978,11 +978,17 @@ async function handleClick(event) {
     case 'close-drawer': closeOverlay(); return;
     case 'header-back': {
       if (ui.overlay) { closeOverlay(); return; }
-      if (ui.route !== 'runs') { navigate('runs'); return; }
+      if (ui.route !== 'home') { navigate('home'); return; }
       if (mainEl) mainEl.scrollTop = 0;
       return;
     }
     case 'header-search': navigate('search'); return;
+    case 'home-continue': {
+      openRunDrawer(runId);
+      ui.focusIssue = { runId, issueId: actionEl.dataset.issue };
+      applyPendingFocus();
+      return;
+    }
     case 'open-notifications': openOverlay('notify'); return;
     case 'close-notifications': closeOverlay(); return;
     case 'done-hero': {
