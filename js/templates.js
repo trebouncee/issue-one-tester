@@ -1,14 +1,15 @@
-import { icon } from './icons.js?v=13';
-import { homeDashboard } from './home.js?v=13';
-import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=13';
+import { icon } from './icons.js?v=14';
+import { homeDashboard } from './home.js?v=14';
+import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=14';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
   activeRuns, archivedRuns, runsByLane, nextMainRun, nextPlannedSequenceItem, sideLaneRuns,
   upNextRuns, computeStats, computePullSummary, itemPickup, pickupMath, formatDate,
   formatRelativeDay, daysUntil, formatTimestampShort, formatDateTime, sanitizeCoverUrl,
   getShelfItem, countedIssues, childIssues, physicalRuns, shelfStatusOfRun, isPhysicalRun,
-  linkedRuns, combinedGroupProgress, linkCandidates, progressEntities
-} from './data.js?v=13';
+  linkedRuns, combinedGroupProgress, linkCandidates, progressEntities,
+  nextReads, recommendationsForRun, isFinishedRun
+} from './data.js?v=14';
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -16,7 +17,7 @@ export function esc(value) {
 
 const LOGO_SRC = LOGO;
 const BUCKET_ART = { characters: BUCKET_CHARACTERS, universes: BUCKET_UNIVERSES, storylines: BUCKET_STORYLINES };
-const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=13';
+const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=14';
 function logoMark(cls = 'empty-logo') {
   return `<span class="${cls}" aria-hidden="true"><img src="${LOGO_SRC}" alt=""></span>`;
 }
@@ -45,6 +46,44 @@ export function coverBox(src, title, className = '', opts = {}) {
     ? `<img class="cover-img" src="${esc(clean)}" alt="${esc(opts.alt || `Cover of ${title}`)}" loading="${loading}" decoding="async">`
     : '';
   return `<div class="cover-box ${className} ${broken}">${img}<div class="cover-fallback" aria-hidden="true"><span class="cf-letter">${esc(initial)}</span><span class="cf-title">${esc(title)}</span></div>${ribbon}</div>`;
+}
+
+
+// ---------- Next reads (recommendations after finishing a run) ----------
+export function nextReadsHTML(state, { run = null, limit = 6, heading = 'Read next' } = {}) {
+  const rec = run ? recommendationsForRun(state, run, limit) : nextReads(state, limit);
+  if (!rec.source || !rec.items.length) return '';
+  const cards = rec.items.map((item) => {
+    const marker = item.kind === 'path' ? String(item.step) : item.kind === 'library' ? '✓' : '★';
+    const kindLabel = item.kind === 'path' ? (item.step === 1 ? 'Direct follow-up' : `Step ${item.step} on the path`)
+      : item.kind === 'library' ? 'Already in your library' : 'More in this universe';
+    const herald = `https://www.comicbookherald.com/?s=${encodeURIComponent(`${item.title} reading order`)}`;
+    const actions = item.inLibrary
+      ? `<button type="button" class="btn btn-primary btn-sm" data-action="open-run" data-run="${esc(item.inLibrary)}">Open in Library</button>
+         <a class="btn btn-ghost btn-sm" href="${esc(herald)}" target="_blank" rel="noopener">Herald order</a>`
+      : `<button type="button" class="btn btn-primary btn-sm" data-action="rec-add" data-rec-mode="run" data-rec-title="${esc(item.title)}" data-rec-creator="${esc(item.creator)}" data-rec-category="${esc(item.category)}" data-rec-note="${esc(`Read next after ${rec.source.title} — ${item.why}`)}">${icon('plus')} Library</button>
+         <button type="button" class="btn btn-ghost btn-sm" data-action="rec-add" data-rec-mode="pull" data-rec-title="${esc(item.title)}" data-rec-note="${esc(`Read next after ${rec.source.title}`)}">Pull</button>
+         <button type="button" class="btn btn-ghost btn-sm" data-action="rec-add" data-rec-mode="shelf" data-rec-title="${esc(item.title)}" data-rec-note="${esc(`Read next after ${rec.source.title}`)}">TBR</button>
+         <a class="btn btn-ghost btn-sm" href="${esc(herald)}" target="_blank" rel="noopener">Herald order</a>`;
+    return `<article class="rec-card">
+      <span class="rec-marker" aria-hidden="true">${esc(marker)}</span>
+      <div class="rec-main">
+        <p class="rec-kind"><i class="rec-dot" aria-hidden="true"></i>${esc(kindLabel)}${item.detail ? ` · ${esc(item.detail)}` : ''}</p>
+        <h3 class="rec-title">${esc(item.title)}</h3>
+        ${item.creator ? `<p class="rec-creator">${esc(item.creator)}</p>` : ''}
+        <p class="rec-why">${esc(item.why)}</p>
+        <div class="rec-actions">${actions}</div>
+      </div>
+    </article>`;
+  }).join('');
+  return `<section class="next-reads" aria-label="Recommended next reads">
+    <div class="section-head section-head-tight">
+      <p class="eyebrow"><i class="rec-dot" aria-hidden="true"></i> Finished ${esc(rec.source.title)}</p>
+      <h2 class="section-title section-title-sm">${esc(heading)}</h2>
+      ${rec.pathLabel ? `<p class="section-note">${esc(rec.pathLabel)}</p>` : '<p class="section-note">Same characters, creator and universe — starting with what you already own.</p>'}
+    </div>
+    <div class="rec-list">${cards}</div>
+  </section>`;
 }
 
 function progressLine(run) {
@@ -504,6 +543,7 @@ export function runsViewHTML(state, ui) {
         ${f.query || f.category !== 'all' || f.lane !== 'all' ? '<button type="button" class="text-btn" data-action="clear-filters">Clear filters</button>' : ''}
       </div>
     </div>
+    ${(f.lane === 'finished' || f.lane === 'all') ? nextReadsHTML(state, { limit: 6 }) : ''}
     ${isEmpty ? `<div class="empty-state">
       ${logoMark()}
       <p class="eyebrow">Nothing here</p>
@@ -1065,6 +1105,7 @@ export function drawerHTML(state, runId) {
           ${progressLine(run)}
           <p class="drawer-next">${run.archived ? 'Archived — restore to return it to its lane.' : combined ? (combined.complete ? 'All issues checked across linked editions.' : combined.nextLabel ? `Next in the linked series: ${esc(combined.nextLabel)}` : `Combined progress: ${esc(combined.label)}`) : p.complete ? (run.lane === 'finished' ? 'Finished. Completed runs are kept out of active lanes.' : 'All issues checked. Its lane is preserved.') : next ? `Next up: ${esc(issueLabel(next))}` : p.unknown ? 'Progress is not tracked yet — no issue rows in this run.' : 'No unchecked issue.'}</p>
         </div>
+        ${isFinishedRun(run) ? `<section class="drawer-section drawer-next-reads">${nextReadsHTML(state, { run, limit: 6, heading: 'Read next' })}</section>` : ''}
         ${(combined || candidates.length) ? `<section class="drawer-section linked-section" aria-labelledby="drawer-linked-label">
           <h3 id="drawer-linked-label" class="drawer-label">Linked editions</h3>
           ${combined ? `<div class="linked-combined">

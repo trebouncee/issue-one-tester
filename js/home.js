@@ -1,5 +1,5 @@
-import * as D from './data.js?v=13';
-import { icon } from './icons.js?v=13';
+import * as D from './data.js?v=14';
+import { icon } from './icons.js?v=14';
 
 export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
   const runs=state.runs.filter(r=>!r.archived);
@@ -62,6 +62,26 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
     } else if(fallback) {
       body+='<a class="home-next home-card" href="#'+fallback.route+'">'+coverBox(fallback.cover,fallback.title,'home-next-cover')+'<div class="home-card-info"><span class="home-kicker">Up next</span><h2>'+esc(fallback.title)+'</h2><small>Open '+(fallback.route==='shelf'?'TBR':'Pull')+'</small></div></a>';
     } else body+='<p class="home-muted">No next issue tracked yet.</p>';
+    const rec=D.nextReads(state,6);
+    if(rec.source && rec.items.length) {
+      body+=sectionHead('Read next','runs','Library')+
+        '<p class="home-rec-source">Finished <strong>'+esc(rec.source.title)+'</strong>'+(rec.pathLabel?' · '+esc(rec.pathLabel):'')+'</p>'+
+        '<div class="rec-list home-rec-list">'+rec.items.map(item=>{
+          const herald='https://www.comicbookherald.com/?s='+encodeURIComponent(item.title+' reading order');
+          const marker=item.kind==='path'?String(item.step):item.kind==='library'?'✓':'★';
+          const kind=item.kind==='path'?(item.step===1?'Direct follow-up':'Step '+item.step+' on the path'):item.kind==='library'?'Already in your library':'More in this universe';
+          const actions=item.inLibrary
+            ? '<button type="button" class="home-primary rec-btn" data-action="open-run" data-run="'+esc(item.inLibrary)+'">Open in Library</button>'
+            : '<button type="button" class="home-primary rec-btn" data-action="rec-add" data-rec-mode="run" data-rec-title="'+esc(item.title)+'" data-rec-creator="'+esc(item.creator)+'" data-rec-category="'+esc(item.category)+'" data-rec-note="'+esc('Read next after '+rec.source.title+' — '+item.why)+'">+ Library</button>'+
+              '<button type="button" class="home-outline rec-btn" data-action="rec-add" data-rec-mode="pull" data-rec-title="'+esc(item.title)+'" data-rec-note="'+esc('Read next after '+rec.source.title)+'">Pull</button>'+
+              '<button type="button" class="home-outline rec-btn" data-action="rec-add" data-rec-mode="shelf" data-rec-title="'+esc(item.title)+'" data-rec-note="'+esc('Read next after '+rec.source.title)+'">TBR</button>';
+          return '<article class="rec-card"><span class="rec-marker" aria-hidden="true">'+esc(marker)+'</span><div class="rec-main">'+
+            '<p class="rec-kind"><i class="rec-dot" aria-hidden="true"></i>'+esc(kind)+(item.detail?' · '+esc(item.detail):'')+'</p>'+
+            '<h3 class="rec-title">'+esc(item.title)+'</h3>'+(item.creator?'<p class="rec-creator">'+esc(item.creator)+'</p>':'')+
+            '<p class="rec-why">'+esc(item.why)+'</p>'+
+            '<div class="rec-actions">'+actions+'<a class="home-outline rec-btn" href="'+esc(herald)+'" target="_blank" rel="noopener">Herald order</a></div></div></article>';
+        }).join('')+'</div>';
+    }
     if(shelf.length) body+=sectionHead('TBR shelf','shelf','View all ('+tbrCount+')')+rail(shelf,'shelf');
     body+=stats;
     if(active.length) body+=sectionHead('Continue reading','runs','View all','dash')+rail(active,'run');

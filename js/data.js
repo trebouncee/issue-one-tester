@@ -492,6 +492,266 @@ export function finishedRuns(state) {
   return state.runs.filter((r) => !r.archived && (r.lane === 'finished' || runProgress(r).complete));
 }
 
+
+// ---------- Next-read recommendations ----------
+// When a run is finished, suggest what to read next in the same character /
+// storyline / universe. Two layers:
+//   1. Curated story paths: ordered chains, so finishing one event points at
+//      the direct follow-up and the road to the next major event.
+//   2. Generic matching: unread runs already in the library that share a
+//      character, creator or universe, plus canonical entry points for the
+//      franchise the finished run belongs to.
+// Suggestions already finished, on pull or on the TBR shelf are dropped;
+// unread library matches are surfaced as "already in your library" instead
+// of an add button. Nothing here writes state.
+
+const REC_PATHS = [
+  {
+    id: 'x-men-messiah-to-avx',
+    label: 'X-Men · Messiah era → Avengers vs. X-Men',
+    steps: [
+      { title: 'House of M', detail: 'Event · 2005', creator: 'Brian Michael Bendis', category: 'Marvel', why: 'M-Day leaves mutantkind nearly extinct — the crisis every later X-Men story answers.', match: /house of m/ },
+      { title: 'X-Men: Messiah Complex', detail: 'Event · 2007–08', creator: 'Ed Brubaker, Mike Carey, Peter David, Craig Kyle & Christopher Yost', category: 'Marvel', why: 'The first mutant birth since M-Day, and the fight over Hope begins.', match: /messiah complex/ },
+      { title: 'X-Men: Messiah War', detail: 'Event · 2009', creator: 'Craig Kyle, Christopher Yost & Duane Swierczynski', category: 'Marvel', why: 'Cable and Hope in the future, with Bishop still hunting them.', match: /messiah war/ },
+      { title: 'X-Men: Second Coming', detail: 'Event · 2010', creator: 'Kyle, Yost, Matt Fraction, Mike Carey & Zeb Wells', category: 'Marvel', why: 'Hope returns to the present. The Messiah trilogy closes — and the Five Lights ignite.', match: /second coming/ },
+      { title: 'Generation Hope', detail: '#1–17 · 2010–12', creator: 'Kieron Gillen', category: 'Marvel', why: 'Direct follow-up: Hope leads the Five Lights, the first new mutants born after Second Coming.', match: /generation hope/ },
+      { title: 'Uncanny X-Men: The Five Lights / Quarantine', detail: 'Uncanny X-Men #526–534 · 2010–11', creator: 'Matt Fraction & Kieron Gillen', category: 'Marvel', why: 'The main X-Men title in the same months: new mutants appearing, Utopia under pressure.', match: /five lights|quarantine|uncanny x-men.*52[6-9]|uncanny x-men.*53[0-4]/ },
+      { title: 'X-Men: Schism', detail: 'Event · 2011', creator: 'Jason Aaron', category: 'Marvel', why: 'Cyclops and Wolverine split over what young mutants should be asked to do — Hope’s generation is the fault line.', match: /\bschism\b/ },
+      { title: 'X-Men: Regenesis', detail: 'One-shot · 2011', creator: 'Kieron Gillen & Jason Aaron', category: 'Marvel', why: 'The roster split made official: who stays on Utopia, who goes back to Westchester.', match: /regenesis/ },
+      { title: 'Wolverine and the X-Men', detail: '#1–18 · 2011–12', creator: 'Jason Aaron', category: 'Marvel', why: 'Wolverine’s school reopens. Read alongside Uncanny for the full Regenesis picture.', match: /wolverine and the x-men/ },
+      { title: 'Uncanny X-Men (2011)', detail: '#1–20 · 2011–12', creator: 'Kieron Gillen', category: 'Marvel', why: 'Cyclops’ Extinction Team on Utopia, hardening toward the Phoenix’s return.', match: /uncanny x-men.*2011|extinction team/ },
+      { title: 'Avengers: X-Sanction', detail: '#1–4 · 2011–12', creator: 'Jeph Loeb & Ed McGuinness', category: 'Marvel', why: 'Cable returns with a warning about Hope. The direct prelude to Avengers vs. X-Men.', match: /x-sanction/ },
+      { title: 'Avengers vs. X-Men', detail: 'Event · 2012', creator: 'Bendis, Aaron, Brubaker, Fraction & Hickman', category: 'Marvel', why: 'The Phoenix comes for Hope. Everything since Second Coming has been building to this.', match: /avengers vs\.? x-men|\bavx\b/ },
+      { title: 'All-New X-Men', detail: '#1–15 · 2012–13', creator: 'Brian Michael Bendis', category: 'Marvel', why: 'The fallout: the original five X-Men are pulled into the present to confront what Cyclops became.', match: /all-new x-men/ },
+      { title: 'Uncanny Avengers', detail: '#1–11 · 2012–13', creator: 'Rick Remender', category: 'Marvel', why: 'A unity team tries to heal the Avengers/X-Men rift AvX left behind.', match: /uncanny avengers/ }
+    ]
+  },
+  {
+    id: 'marvel-events-2004-2012',
+    label: 'Marvel events · Avengers Disassembled → Siege',
+    steps: [
+      { title: 'Avengers Disassembled', detail: 'Event · 2004', creator: 'Brian Michael Bendis', category: 'Marvel', why: 'The Avengers break apart; the modern Marvel event era starts here.', match: /avengers disassembled|disassembled/ },
+      { title: 'Civil War', detail: 'Event · 2006–07', creator: 'Mark Millar', category: 'Marvel', why: 'Registration splits the heroes — Iron Man vs. Captain America.', match: /^civil war|marvel.*civil war/ },
+      { title: 'Secret Invasion', detail: 'Event · 2008', creator: 'Brian Michael Bendis', category: 'Marvel', why: 'Skrulls have replaced heroes for years. Trust no one.', match: /secret invasion/ },
+      { title: 'Dark Reign / Siege', detail: 'Event · 2009–10', creator: 'Brian Michael Bendis', category: 'Marvel', why: 'Norman Osborn runs the Marvel Universe — until Asgard falls.', match: /dark reign|\bsiege\b/ },
+      { title: 'Fear Itself', detail: 'Event · 2011', creator: 'Matt Fraction', category: 'Marvel', why: 'The Serpent’s hammers fall; the road from Siege to AvX.', match: /fear itself/ },
+      { title: 'Avengers vs. X-Men', detail: 'Event · 2012', creator: 'Bendis, Aaron, Brubaker, Fraction & Hickman', category: 'Marvel', why: 'The Phoenix returns for Hope Summers.', match: /avengers vs\.? x-men|\bavx\b/ }
+    ]
+  },
+  {
+    id: 'batman-early',
+    label: 'Batman · Year One → Knightfall',
+    steps: [
+      { title: 'Batman: Year One', detail: 'Batman #404–407 · 1987', creator: 'Frank Miller & David Mazzucchelli', category: 'DC', why: 'Bruce Wayne and Jim Gordon arrive in Gotham.', match: /year one/ },
+      { title: 'Batman: The Long Halloween', detail: '#1–13 · 1996–97', creator: 'Jeph Loeb & Tim Sale', category: 'DC', why: 'A year of holiday murders; Harvey Dent’s fall.', match: /long halloween/ },
+      { title: 'Batman: Dark Victory', detail: '#0–13 · 1999–2000', creator: 'Jeph Loeb & Tim Sale', category: 'DC', why: 'The Hangman killer, and Dick Grayson becomes Robin.', match: /dark victory/ },
+      { title: 'Batman: Knightfall', detail: 'Event · 1993–94', creator: 'Chuck Dixon & Doug Moench', category: 'DC', why: 'Bane breaks the Bat.', match: /knightfall/ },
+      { title: 'Batman: Hush', detail: 'Batman #608–619 · 2002–03', creator: 'Jeph Loeb & Jim Lee', category: 'DC', why: 'A mystery enemy who knows Bruce’s secrets.', match: /\bhush\b/ }
+    ]
+  },
+  {
+    id: 'dc-crisis',
+    label: 'DC · Crisis line',
+    steps: [
+      { title: 'Crisis on Infinite Earths', detail: 'Event · 1985–86', creator: 'Marv Wolfman & George Pérez', category: 'DC', why: 'The multiverse collapses into one Earth.', match: /crisis on infinite/ },
+      { title: 'Identity Crisis', detail: '#1–7 · 2004', creator: 'Brad Meltzer', category: 'DC', why: 'A murder inside the Justice League’s families.', match: /identity crisis/ },
+      { title: 'Infinite Crisis', detail: 'Event · 2005–06', creator: 'Geoff Johns', category: 'DC', why: 'The heroes of the old Earth return to judge the new one.', match: /infinite crisis/ },
+      { title: 'Final Crisis', detail: 'Event · 2008–09', creator: 'Grant Morrison', category: 'DC', why: 'Darkseid wins. Evil takes the Earth.', match: /final crisis/ },
+      { title: 'Blackest Night', detail: 'Event · 2009–10', creator: 'Geoff Johns', category: 'DC', why: 'The dead rise across the DC Universe.', match: /blackest night/ },
+      { title: 'Flashpoint', detail: 'Event · 2011', creator: 'Geoff Johns', category: 'DC', why: 'Barry Allen rewrites history — and the New 52 begins.', match: /flashpoint/ }
+    ]
+  },
+  {
+    id: 'miles-morales',
+    label: 'Miles Morales · Ultimate → 616',
+    steps: [
+      { title: 'Ultimate Comics: Spider-Man (Miles Morales)', detail: '#1–28 · 2011–13', creator: 'Brian Michael Bendis', category: 'Marvel', why: 'Miles takes up the mask after Peter Parker’s death.', match: /ultimate.*spider-man|miles morales.*ultimate/ },
+      { title: 'Miles Morales: Ultimate Spider-Man', detail: '#1–12 · 2014–15', creator: 'Brian Michael Bendis', category: 'Marvel', why: 'Miles’ world ends — Secret Wars is coming.', match: /miles morales: ultimate/ },
+      { title: 'Secret Wars (2015)', detail: 'Event · 2015', creator: 'Jonathan Hickman', category: 'Marvel', why: 'The multiverse dies; Miles crosses into the main Marvel Universe.', match: /secret wars/ },
+      { title: 'Spider-Man (2016)', detail: '#1–21 · 2016–17', creator: 'Brian Michael Bendis', category: 'Marvel', why: 'Miles in the 616, balancing Brooklyn and the Avengers.', match: /^spider-man \(2016\)|spider-man.*bendis.*2016/ },
+      { title: 'Miles Morales: Spider-Man (2018)', detail: '#1–42 · 2018–22', creator: 'Saladin Ahmed', category: 'Marvel', why: 'Miles comes into his own as Brooklyn’s Spider-Man.', match: /miles morales: spider-man/ }
+    ]
+  }
+];
+
+// Canonical entry points by franchise keyword, for finished runs that are not
+// on a curated path. Matched against title + tags + note.
+const REC_FRANCHISES = [
+  { keys: ['x-men', 'x men', 'mutant', 'wolverine', 'cyclops', 'storm', 'jean grey', 'magneto'], category: 'Marvel', picks: [
+    { title: 'X-Men: God Loves, Man Kills', detail: 'Graphic novel · 1982', creator: 'Chris Claremont', why: 'The defining X-Men story about fear of mutants.' },
+    { title: 'New X-Men (Grant Morrison)', detail: '#114–154 · 2001–04', creator: 'Grant Morrison', why: 'The X-Men reinvented for the 2000s.' },
+    { title: 'Astonishing X-Men (Joss Whedon)', detail: '#1–24 · 2004–08', creator: 'Joss Whedon', why: 'A tight, cinematic X-Men run.' },
+    { title: 'House of X / Powers of X', detail: '2019', creator: 'Jonathan Hickman', why: 'Krakoa: the modern X-Men era begins.' }
+  ] },
+  { keys: ['avengers', 'iron man', 'captain america', 'thor', 'hulk'], category: 'Marvel', picks: [
+    { title: 'Avengers: The Korvac Saga', detail: 'Avengers #167–177 · 1978', creator: 'Jim Shooter', why: 'A classic cosmic Avengers epic.' },
+    { title: 'New Avengers (2005)', detail: '#1–64 · 2005–10', creator: 'Brian Michael Bendis', why: 'The team rebuilt after Disassembled.' },
+    { title: 'Avengers (Jonathan Hickman)', detail: '#1–44 · 2012–15', creator: 'Jonathan Hickman', why: '“Everything dies.” The road to Secret Wars.' }
+  ] },
+  { keys: ['spider-man', 'spiderman', 'peter parker'], category: 'Marvel', picks: [
+    { title: 'Spider-Man: Kraven’s Last Hunt', detail: '1987', creator: 'J.M. DeMatteis', why: 'The darkest, best-regarded Spider-Man story.' },
+    { title: 'Ultimate Spider-Man', detail: '#1–133 · 2000–09', creator: 'Brian Michael Bendis', why: 'Peter Parker retold for a new century.' },
+    { title: 'Spider-Man: Life Story', detail: '#1–6 · 2019', creator: 'Chip Zdarsky', why: 'Peter ages in real time, decade by decade.' }
+  ] },
+  { keys: ['batman', 'gotham', 'joker', 'nightwing', 'robin'], category: 'DC', picks: [
+    { title: 'Batman: The Killing Joke', detail: 'Graphic novel · 1988', creator: 'Alan Moore', why: 'One bad day: Joker’s origin and Barbara Gordon.' },
+    { title: 'Batman: The Dark Knight Returns', detail: '#1–4 · 1986', creator: 'Frank Miller', why: 'An older Bruce Wayne comes back.' },
+    { title: 'Batman (Scott Snyder)', detail: '#1–52 · 2011–16', creator: 'Scott Snyder', why: 'The Court of Owls and the New 52 Batman.' }
+  ] },
+  { keys: ['superman', 'krypton', 'metropolis'], category: 'DC', picks: [
+    { title: 'All-Star Superman', detail: '#1–12 · 2005–08', creator: 'Grant Morrison', why: 'The definitive Superman story.' },
+    { title: 'Superman: Birthright', detail: '#1–12 · 2003–04', creator: 'Mark Waid', why: 'A modern origin for Clark Kent.' },
+    { title: 'Superman: For All Seasons', detail: '#1–4 · 1998', creator: 'Jeph Loeb & Tim Sale', why: 'Smallville to Metropolis, one year.' }
+  ] },
+  { keys: ['static', 'milestone', 'dakota'], category: 'DC', picks: [
+    { title: 'Static: Season One', detail: '#1–6 · 2021–22', creator: 'Vita Ayala', why: 'Virgil Hawkins retold for a new generation.' },
+    { title: 'Milestone Compendium One', detail: 'Collection', creator: 'Dwayne McDuffie et al.', why: 'The original Dakotaverse: Static, Hardware, Icon.' },
+    { title: 'Icon vs. Hardware', detail: '#1–5 · 2023', creator: 'Reginald Hudlin', why: 'Milestone’s two heavyweights collide.' }
+  ] },
+  { keys: ['saga', 'brian k. vaughan', 'vaughan'], category: 'Indie', picks: [
+    { title: 'Paper Girls', detail: '#1–30 · 2015–19', creator: 'Brian K. Vaughan', why: 'Same writer: paper girls vs. time itself.' },
+    { title: 'Y: The Last Man', detail: '#1–60 · 2002–08', creator: 'Brian K. Vaughan', why: 'Every male mammal dies at once — except one.' },
+    { title: 'Monstress', detail: '#1– · 2015–', creator: 'Marjorie Liu & Sana Takeda', why: 'Epic fantasy with the same “one more issue” pull.' }
+  ] },
+  { keys: ['invincible', 'kirkman'], category: 'Indie', picks: [
+    { title: 'The Walking Dead', detail: '#1–193 · 2003–19', creator: 'Robert Kirkman', why: 'Same writer, long-form survival epic.' },
+    { title: 'Radiant Black', detail: '#1– · 2021–', creator: 'Kyle Higgins', why: 'A new indie superhero universe to grow with.' },
+    { title: 'Something Is Killing the Children', detail: '#1– · 2019–', creator: 'James Tynion IV', why: 'Horror with a monster-hunter lead.' }
+  ] },
+  { keys: ['deadly class', 'remender', 'black science', 'low'], category: 'Indie', picks: [
+    { title: 'Black Science', detail: '#1–43 · 2013–19', creator: 'Rick Remender', why: 'Dimension-hopping pulp sci-fi, same writer.' },
+    { title: 'Deadly Class', detail: '#1–56 · 2014–22', creator: 'Rick Remender', why: 'A school for assassins in 1987 San Francisco.' },
+    { title: 'Tokyo Ghost', detail: '#1–10 · 2015–16', creator: 'Rick Remender', why: 'Tech-addicted future, one last analog place.' }
+  ] }
+];
+
+function recNorm(text) {
+  return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function recTitleMatch(a, b) {
+  const na = recNorm(a);
+  const nb = recNorm(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  // "Generation Hope" vs "Generation Hope Vol. 1" / "X-Men: Second Coming" vs "Second Coming"
+  const core = (s) => s.replace(/\b(vol|volume|book|part|complete collection|omnibus|deluxe|edition)\b.*$/, '').trim();
+  const ca = core(na);
+  const cb = core(nb);
+  return ca.length >= 6 && cb.length >= 6 && (ca.includes(cb) || cb.includes(ca));
+}
+
+function recHaystack(run) {
+  return recNorm(`${run?.title || ''} ${(run?.tags || []).join(' ')} ${run?.note || ''} ${run?.creator || ''}`);
+}
+
+export function isFinishedRun(run) {
+  return Boolean(run && !run.archived && (run.lane === 'finished' || runProgress(run).complete));
+}
+
+export function mostRecentlyFinished(state) {
+  const finished = (state.runs || []).filter(isFinishedRun);
+  if (!finished.length) return null;
+  const stamp = (run) => Math.max(0, ...countedIssues(run).map((i) => Date.parse(i.doneAt) || 0), Date.parse(run.updatedAt) || 0);
+  return finished.slice().sort((a, b) => stamp(b) - stamp(a))[0];
+}
+
+// recommendationsForRun(state, run, limit) -> { source, pathLabel, items }
+// Each item: { title, detail, creator, category, why, kind, step, inLibrary }
+// kind: 'path' (curated next step), 'library' (already owned, unread),
+//       'franchise' (canonical entry point). inLibrary = run id when owned.
+export function recommendationsForRun(state, run, limit = 6) {
+  if (!run) return { source: null, pathLabel: '', items: [] };
+  const runs = (state.runs || []).filter((r) => !r.archived);
+  const pullTitles = (state.pullItems || []).filter((p) => !p.archived).map((p) => p.title);
+  const shelfTitles = (state.physicalTbr?.items || []).map((i) => i.title);
+  const ownedUnread = (title) => runs.find((r) => r.id !== run.id && !isFinishedRun(r) && recTitleMatch(r.title, title)) || null;
+  const alreadyDoneOrQueued = (title) =>
+    runs.some((r) => r.id !== run.id && isFinishedRun(r) && recTitleMatch(r.title, title)) ||
+    pullTitles.some((t) => recTitleMatch(t, title)) ||
+    shelfTitles.some((t) => recTitleMatch(t, title));
+
+  const items = [];
+  const seen = new Set([recNorm(run.title)]);
+  const push = (item) => {
+    const key = recNorm(item.title);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    items.push(item);
+  };
+
+  // 1) Curated story path: everything after the finished step, in order.
+  let pathLabel = '';
+  const hay = recHaystack(run);
+  for (const path of REC_PATHS) {
+    const idx = path.steps.findIndex((s) => s.match.test(hay) || recTitleMatch(run.title, s.title));
+    if (idx === -1) continue;
+    pathLabel = path.label;
+    path.steps.slice(idx + 1).forEach((step, i) => {
+      if (alreadyDoneOrQueued(step.title)) return;
+      const owned = ownedUnread(step.title);
+      push({
+        title: step.title, detail: step.detail, creator: step.creator || '',
+        category: step.category || run.category, why: step.why,
+        kind: 'path', step: i + 1, inLibrary: owned ? owned.id : null
+      });
+    });
+    break;
+  }
+
+  // 2) Already in the library: unread runs sharing character/creator/universe.
+  const franchise = REC_FRANCHISES.find((f) => f.keys.some((k) => hay.includes(recNorm(k))));
+  const creatorTokens = recNorm(run.creator).split(' ').filter((t) => t.length >= 4);
+  const libraryMatches = runs
+    .filter((r) => r.id !== run.id && !isFinishedRun(r))
+    .map((r) => {
+      const rh = recHaystack(r);
+      let score = 0;
+      const reasons = [];
+      if (franchise && franchise.keys.some((k) => rh.includes(recNorm(k)))) { score += 3; reasons.push('same characters / storyline'); }
+      if (creatorTokens.length && creatorTokens.some((t) => rh.includes(t))) { score += 2; reasons.push('same creator'); }
+      if (r.category === run.category) { score += 1; reasons.push(`same ${run.category} universe`); }
+      if (r.lane === 'now') score += 1;
+      return { run: r, score, reasons };
+    })
+    .filter((m) => m.score >= 3)
+    .sort((a, b) => b.score - a.score || a.run.title.localeCompare(b.run.title))
+    .slice(0, 3);
+  for (const m of libraryMatches) {
+    push({
+      title: m.run.title,
+      detail: `${LANES[m.run.lane]?.label || m.run.lane} · ${runProgress(m.run).label}`,
+      creator: m.run.creator || '', category: m.run.category,
+      why: `Already in your library — ${m.reasons.join(', ')}.`,
+      kind: 'library', step: null, inLibrary: m.run.id
+    });
+  }
+
+  // 3) Franchise entry points not already owned/finished/queued.
+  if (franchise) {
+    for (const pick of franchise.picks) {
+      if (alreadyDoneOrQueued(pick.title)) continue;
+      const owned = ownedUnread(pick.title);
+      push({
+        title: pick.title, detail: pick.detail, creator: pick.creator || '',
+        category: franchise.category, why: pick.why,
+        kind: 'franchise', step: null, inLibrary: owned ? owned.id : null
+      });
+    }
+  }
+
+  // Path steps first (in reading order), then library, then franchise picks.
+  const rank = { path: 0, library: 1, franchise: 2 };
+  items.sort((a, b) => rank[a.kind] - rank[b.kind] || (a.step || 99) - (b.step || 99));
+  return { source: run, pathLabel, items: items.slice(0, Math.max(1, limit)) };
+}
+
+export function nextReads(state, limit = 6) {
+  const source = mostRecentlyFinished(state);
+  if (!source) return { source: null, pathLabel: '', items: [] };
+  return recommendationsForRun(state, source, limit);
+}
+
 export function pickupMath(amount, basis = 'cover', discountPct = 10) {
   const n = Number(amount);
   if (!Number.isFinite(n) || n < 0) return null;

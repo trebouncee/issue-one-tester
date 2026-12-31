@@ -42,3 +42,26 @@ An empty catalog shows a book mark, Add a comic, Import / Search and zero counts
 Changed `js/home.js`, `js/templates.js`, `js/app.js`, `js/auto-import.js`, `js/store.js`, `styles.css`, `index.html`, `sw.js`, `.gitignore` and this report. JavaScript import version references were updated to 13. The service worker uses cache v13. The Home brief and reference image are ignored.
 
 All JavaScript passed syntax checks. In-memory rendering checks covered the blank state, five tabs, latest read, next issue and action identifiers. The existing photo-import unit checks also passed. Visual browser and device QA of this Home build remain outstanding. No commit or push was performed.
+
+## Next-read recommendations (v14)
+
+Finishing a run now suggests what to read next in the same character /
+storyline / universe. Curated story paths in `js/data.js` order the follow-ups
+(e.g. X-Men: Second Coming → Generation Hope → Uncanny X-Men Five Lights /
+Quarantine → Schism → Regenesis → Wolverine and the X-Men / Uncanny X-Men
+(2011) → Avengers: X-Sanction → Avengers vs. X-Men → All-New X-Men /
+Uncanny Avengers), plus Messiah-era, Marvel-events, Batman, DC Crisis and
+Miles Morales paths. Generic matching adds unread library runs sharing
+character/creator/universe and canonical franchise entry points. Suggestions
+already finished, on pull or on the TBR shelf are dropped; owned-but-unread
+follow-ups show "Open in Library" instead of add buttons.
+
+Surfaces: Home "Read next" section, Library (All / Finished lanes), the
+finished run's drawer, and the completion toast names the first suggestion.
+Each card has red Matte step markers, rationale, + Library / Pull / TBR
+actions (prefilled quick-add, confirm before saving) and a Comic Book Herald
+reading-order link. Blank seed unchanged: zero runs/pull/TBR, no suggestions.
+
+Version references and service-worker cache bumped to 14.
+`node tests/next-reads.mjs` covers Second Coming → Generation Hope → AvX
+ordering, owned/pull dedupe, generic matching and the blank state.

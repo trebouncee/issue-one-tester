@@ -1,11 +1,11 @@
-import * as D from './data.js?v=13';
-import * as T from './templates.js?v=13';
-import { Store } from './store.js?v=13';
-import { icon } from './icons.js?v=13';
-import { createDictation } from './voice.js?v=13';
-import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=13';
-import { applyRunAccent } from './theme.js?v=13';
-import { openAutoImport } from './auto-import.js?v=13';
+import * as D from './data.js?v=14';
+import * as T from './templates.js?v=14';
+import { Store } from './store.js?v=14';
+import { icon } from './icons.js?v=14';
+import { createDictation } from './voice.js?v=14';
+import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=14';
+import { applyRunAccent } from './theme.js?v=14';
+import { openAutoImport } from './auto-import.js?v=14';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats' };
@@ -126,7 +126,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=13', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=14', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
@@ -903,6 +903,16 @@ function checkFocReminders() {
 
 // ---------- Hero completion ----------
 
+function completionMessage(runId, fallback) {
+  const run = D.getRun(store.getState(), runId);
+  if (!run || !D.isFinishedRun(run)) return fallback;
+  const rec = D.recommendationsForRun(store.getState(), run, 1);
+  const first = rec.items[0];
+  return first
+    ? `Finished ${run.title} — read next: ${first.title} (see Home / Library)`
+    : `Finished ${run.title}.`;
+}
+
 function markHeroDone(runId, issueId) {
   const state = store.getState();
   const run = D.getRun(state, runId);
@@ -910,7 +920,7 @@ function markHeroDone(runId, issueId) {
   if (!run || !issue || issue.done) return;
   const ok = store.setIssueDone(runId, issueId, true);
   if (ok) {
-    showToast(`Done: ${run.title} ${D.issueLabel(issue)}`, 'Undo', () => {
+    showToast(completionMessage(runId, `Done: ${run.title} ${D.issueLabel(issue)}`), 'Undo', () => {
       store.undo();
       showToast('Undone.');
     });
@@ -1041,6 +1051,19 @@ async function handleClick(event) {
       openQuick({ mode, prefill });
       return;
     }
+    case 'rec-add': {
+      const mode = ['run', 'pull', 'shelf'].includes(actionEl.dataset.recMode) ? actionEl.dataset.recMode : 'run';
+      const prefill = {
+        title: actionEl.dataset.recTitle || '',
+        creator: actionEl.dataset.recCreator || '',
+        category: actionEl.dataset.recCategory || '',
+        note: actionEl.dataset.recNote || ''
+      };
+      if (mode === 'run') prefill.lane = 'next';
+      if (mode === 'pull') prefill.status = 'watch';
+      openQuick({ mode, prefill });
+      return;
+    }
     case 'close-quick': closeQuick(); return;
     case 'quick-mode': {
       const mode = actionEl.dataset.mode;
@@ -1083,7 +1106,7 @@ async function handleClick(event) {
       ui.focusIssue = { runId, issueId };
       const ok = store.toggleIssue(runId, issueId);
       if (ok) {
-        showToast(willDone ? `Checked off ${run.title} ${D.issueLabel(issue)}` : `Unchecked ${run.title} ${D.issueLabel(issue)}`, 'Undo', () => {
+        showToast(willDone ? completionMessage(runId, `Checked off ${run.title} ${D.issueLabel(issue)}`) : `Unchecked ${run.title} ${D.issueLabel(issue)}`, 'Undo', () => {
           store.undo();
           showToast('Undone.');
         });
