@@ -1,4 +1,5 @@
 import { icon } from './icons.js?v=8';
+import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=12';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
   activeRuns, archivedRuns, runsByLane, nextMainRun, nextPlannedSequenceItem, sideLaneRuns,
@@ -12,10 +13,11 @@ export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
-const LOGO_SRC = './assets/logo-open-book.jpg?v=8';
+const LOGO_SRC = LOGO;
+const BUCKET_ART = { characters: BUCKET_CHARACTERS, universes: BUCKET_UNIVERSES, storylines: BUCKET_STORYLINES };
 const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=8';
 function logoMark(cls = 'empty-logo') {
-  return `<span class="${cls}" aria-hidden="true"><img src="${LOGO_SRC}" onerror="this.onerror=null;this.src='./assets/favicon.png'" alt=""></span>`;
+  return `<span class="${cls}" aria-hidden="true"><img src="${LOGO_SRC}" alt=""></span>`;
 }
 function bellMark(cls = 'bell-img') {
   return `<img class="${cls}" src="${BELL_SRC}" alt="" aria-hidden="true">`;
@@ -87,7 +89,7 @@ const MOBILE_TABS = [
 ];
 
 export function sidebarHTML(state, ui) {
-  return `<a class="brand" href="#home" aria-label="Issue One home"><span class="brand-mark" aria-hidden="true"><img class="brand-logo" src="./assets/logo-open-book.jpg?v=8" onerror="this.onerror=null;this.src='./assets/favicon.png'" alt=""></span><span class="brand-text"><span class="brand-name">Issue One</span><span class="brand-sub">Personal catalog</span></span></a>
+  return `<a class="brand" href="#home" aria-label="Issue One home"><span class="brand-mark" aria-hidden="true"><img class="brand-logo" src="${LOGO_SRC}" alt=""></span><span class="brand-text"><span class="brand-name">Issue One</span><span class="brand-sub">Personal catalog</span></span></a>
   <nav class="rail-nav" aria-label="Primary">
     ${NAV.map((n) => {
       const count = navCount(state, n.key);
@@ -894,7 +896,7 @@ function searchUniverseRow(category, count) {
 function searchBucketHTML({ key, index, title, description, count, rows, more, empty }) {
   return `<section class="bucket-card bucket-${key}" aria-labelledby="bucket-${key}-title">
     <header class="bucket-head">
-      <span class="bucket-art" aria-hidden="true"><img class="bucket-art-img" src="${key === 'characters' ? './assets/logo-open-book.jpg?v=8' : `./assets/bucket-${esc(key)}-art.jpg?v=8`}" onerror="this.onerror=null;this.src='./assets/bucket-${esc(key)}.svg'" alt=""></span>
+      <span class="bucket-art" aria-hidden="true"><img class="bucket-art-img" src="${BUCKET_ART[key] || LOGO_SRC}" alt=""></span>
       <div class="bucket-title"><p class="eyebrow">Bucket ${esc(index)}</p><h2 id="bucket-${key}-title">${esc(title)}</h2></div>
       <span class="bucket-count" aria-label="${esc(String(count))} results">${esc(String(count))}</span>
     </header>

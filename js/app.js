@@ -1,5 +1,5 @@
 import * as D from './data.js?v=8';
-import * as T from './templates.js?v=8';
+import * as T from './templates.js?v=12';
 import { Store } from './store.js?v=8';
 import { icon } from './icons.js?v=8';
 import { createDictation } from './voice.js?v=8';
@@ -126,7 +126,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=11', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=12', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });

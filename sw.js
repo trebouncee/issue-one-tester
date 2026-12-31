@@ -1,15 +1,13 @@
 // Network-first offline shell for the blank tester.
-const CACHE = 'issue-one-tester-v11';
+const CACHE = 'issue-one-tester-v12';
 const SHELL = [
-  './', './index.html', './design-tokens.css?v=8', './styles.css?v=11',
-  './manifest.webmanifest?v=8', './assets/favicon.png',
-  './assets/apple-touch-icon.png', './assets/app-icon-512.png',
+  './', './index.html', './design-tokens.css?v=8', './styles.css?v=12',
+  './manifest.webmanifest?v=12', './assets/app-icon-full-bleed.jpg',
   './assets/bg-archival-halftone-dark.svg?v=8', './assets/banner-archival-panels.svg?v=8',
   './assets/tab-bar-5-icons-ivory.svg', './assets/icon-bell-vermilion-dot.svg?v=8',
-  './assets/logo-open-book.jpg?v=8', './assets/bucket-characters-art.jpg',
-  './assets/bucket-universes-art.jpg?v=8', './assets/bucket-storylines-art.jpg?v=8',
-  './js/app.js?v=11', './js/data.js?v=8', './js/icons.js?v=8',
-  './js/scanner.js?v=8', './js/store.js?v=8', './js/templates.js?v=8',
+  './js/assets-data.js?v=12',
+  './js/app.js?v=12', './js/data.js?v=8', './js/icons.js?v=8',
+  './js/scanner.js?v=8', './js/store.js?v=8', './js/templates.js?v=12',
   './js/theme.js?v=8', './js/voice.js?v=8', './js/auto-import.js?v=11'
 ];
 self.addEventListener('install', event => {
