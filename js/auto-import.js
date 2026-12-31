@@ -1,0 +1,244 @@
+import { lookupBarcodeOnline } from './scanner.js?v=8';
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+export function detectSplits(imageData, width, height) {
+  const data = imageData.data, scores = new Float64Array(width);
+  const gray = i => (data[i] * .299 + data[i+1] * .587 + data[i+2] * .114);
+  for (let x=2; x<width-2; x++) {
+    let sum=0;
+    for (let y=0; y<height; y+=2) {
+      const i=(y*width+x)*4;
+      sum+=Math.abs(gray(i)-gray(i-4));
+    }
+    scores[x]=sum;
+  }
+  const min=Math.max(12,Math.round(width/45));
+  const ranked=Array.from(scores,(v,x)=>({v,x})).filter(a=>a.x>min && a.x<width-min && a.v>=scores[a.x-1] && a.v>=scores[a.x+1]).sort((a,b)=>b.v-a.v);
+  const selected=[0,width];
+  const average=scores.reduce((a,b)=>a+b,0)/width;
+  for (const {v,x} of ranked) {
+    if (v<average*1.7 || selected.length>=31) break;
+    if (selected.every(y=>Math.abs(y-x)>=min)) selected.push(x);
+  }
+  return selected.sort((a,b)=>a-b).slice(1,-1).map(x=>x/width);
+}
+
+export function parseCandidate(text, confidence=0) {
+  const lines=String(text||'').split(/\n/).map(s=>s.replace(/[|_]+/g,' ').replace(/\s+/g,' ').trim()).filter(s=>s.length>2 && /[a-z]/i.test(s));
+  const title=lines[0] || '';
+  const volume=(String(text).match(/\b(?:vol(?:ume)?\.?|book|part)\s*\d+/i)||[])[0]||'';
+  const author=(lines.find(s=>/^by\s+/i.test(s))||'').replace(/^by\s+/i,'') || lines[1] || '';
+  return {title, author, volume, confidence:Math.round(confidence||0)};
+}
+
+async function fetchJSON(url) {
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),7000);
+  try { const r=await fetch(url,{signal:controller.signal}); return r.ok?await r.json():null; }
+  catch { return null; } finally { clearTimeout(timer); }
+}
+
+export async function lookupCandidate(query, upc='') {
+  if (upc) { const hit=await lookupBarcodeOnline(upc); if(hit) return hit; }
+  if (!query) return null;
+  const google=await fetchJSON('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(query)+'&maxResults=5');
+  const v=google?.items?.find(i=>i.volumeInfo?.imageLinks?.thumbnail)?.volumeInfo || google?.items?.[0]?.volumeInfo;
+  if(v?.title) return {title:v.title,author:(v.authors||[]).join(', '),cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:'),source:'Google Books'};
+  const lib=await fetchJSON('https://openlibrary.org/search.json?q='+encodeURIComponent(query)+'&limit=5&fields=title,author_name,cover_i');
+  const d=lib?.docs?.[0];
+  return d?{title:d.title,author:(d.author_name||[]).join(', '),cover:d.cover_i?'https://covers.openlibrary.org/b/id/'+d.cover_i+'-L.jpg':'',source:'Open Library'}:null;
+}
+
+let ocrModule;
+async function recognize(canvas) {
+  if ('TextDetector' in window) {
+    try {
+      const results=await new window.TextDetector().detect(canvas);
+      if(results.length) return {text:results.map(r=>r.rawValue).join('\n'),confidence:65};
+    } catch {}
+  }
+  if (!navigator.onLine) throw new Error('Offline. Enter details manually.');
+  ocrModule ||= import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js').catch(e=>{ocrModule=null;throw e;});
+  const mod=await ocrModule;
+  const result=await (mod.default||mod).recognize(canvas,'eng');
+  return result.data;
+}
+
+export function openAutoImport(onAdd) {
+  const dialog=document.createElement('dialog');
+  dialog.className='import-dialog';
+  document.body.append(dialog);
+  let image=null, splits=[], queue=[], mode='bulk', busy=false, drag=-1, message='', serial=0, top=0, bottom=1;
+  const canvas=document.createElement('canvas');
+  const close=()=>{dialog.close();dialog.remove();};
+  const render=()=>{
+    dialog.innerHTML='<header class="sheet-head"><div><p class="eyebrow">Search / Add</p><h2>Photo import</h2></div><button type="button" data-i="close" class="btn btn-ghost">Close</button></header>'+
+      '<p>Upload a shelf photo or capture one. Automatic splits and OCR are best effort. Vertical and reflective text may need manual correction.</p>'+
+      '<div class="import-actions"><label>Photo type <select id="import-mode"><option value="bulk">Bulk spines</option><option value="spine">Single spine</option><option value="cover">Cover</option><option value="upc">UPC</option></select></label>'+
+      '<label class="btn btn-ghost file-btn">Upload photo<input id="import-file" type="file" accept="image/*"></label><label class="btn btn-ghost file-btn">Camera<input id="import-camera" type="file" accept="image/*" capture="environment"></label></div>'+
+      '<div id="import-image"></div><div id="import-controls"></div>'+
+      '<label class="form-field"><span>Manual UPC or title</span><input id="import-query" placeholder="Enter a title or UPC"></label>'+
+      '<button type="button" class="btn btn-ghost" data-i="manual">Add candidate</button>'+
+      '<p role="status" id="import-status">'+esc(message)+'</p><div id="import-queue"></div>';
+    dialog.querySelector('#import-mode').value=mode;
+    if(image) {
+      const holder=dialog.querySelector('#import-image');
+      canvas.className='import-canvas'; holder.append(canvas);
+      const controls=dialog.querySelector('#import-controls');
+      controls.innerHTML='<p>Drag split lines to adjust. Click the photo to add a line. Remove selected lines below.</p>'+
+        '<label>Crop top <input id="crop-top" type="range" min="0" max="90" value="'+Math.round(top*100)+'"></label>'+
+        '<label>Crop bottom <input id="crop-bottom" type="range" min="10" max="100" value="'+Math.round(bottom*100)+'"></label>'+
+        '<div class="import-actions">'+splits.map((x,i)=>'<button class="btn btn-ghost" data-i="remove-line" data-index="'+i+'">Remove '+(i+1)+'</button>').join('')+
+        '<button class="btn btn-primary" data-i="ocr" '+(busy?'disabled':'')+'>Read '+(splits.length+1)+' segment(s)</button></div>';
+      draw();
+    }
+    renderQueue();
+  };
+  function draw() {
+    if(!image) return;
+    const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    ctx.strokeStyle='#ff503b';ctx.lineWidth=Math.max(2,canvas.width/350);
+    for(const x of splits){ctx.beginPath();ctx.moveTo(x*canvas.width,0);ctx.lineTo(x*canvas.width,canvas.height);ctx.stroke();}
+    for(const y of [top,bottom]){ctx.beginPath();ctx.moveTo(0,y*canvas.height);ctx.lineTo(canvas.width,y*canvas.height);ctx.stroke();}
+  }
+  function duplicate(q) {
+    return queue.some(other=>other.id!==q.id && !other.rejected && norm(other.title)===norm(q.title) && norm(q.title)) ||
+      document.dispatchEvent(new CustomEvent('issue-one-check-duplicate',{detail:q,cancelable:true})) === false;
+  }
+  function renderQueue() {
+    const el=dialog.querySelector('#import-queue');
+    el.innerHTML=queue.length?'<h3>Confirm queue</h3><div class="import-actions"><button class="btn btn-ghost" data-i="high">Accept high confidence</button><button class="btn btn-primary" data-i="commit">Add accepted</button></div>'+
+      queue.map(q=>'<article class="import-card" data-id="'+q.id+'">'+
+        (q.cover?'<img class="import-cover" src="'+esc(q.cover)+'" alt="Cover preview">':'')+
+        '<p>'+esc(q.source||'Manual')+' · OCR '+q.confidence+'% '+(duplicate(q)?' · Possible duplicate':'')+' · '+esc(q.decision||'Pending')+'</p>'+
+        '<label>Title<input data-field="title" value="'+esc(q.title)+'"></label>'+
+        '<label>Author<input data-field="author" value="'+esc(q.author)+'"></label>'+
+        '<label>Volume<input data-field="volume" value="'+esc(q.volume)+'"></label>'+
+        '<label>UPC / ISBN<input data-field="upc" value="'+esc(q.upc)+'"></label>'+
+        (q.segment?'<details><summary>Crop this segment</summary>'+['Left','Top','Right','Bottom'].map((side,i)=>'<label>'+side+' <input type="range" min="0" max="100" data-crop="'+i+'" value="'+(q.crop?.[i] ?? (i<2?0:100))+'"></label>').join('')+'<button class="btn btn-ghost" data-i="crop-read">Read crop</button></details>':'')+
+        '<label>Destination<select data-field="dest">'+['Library','TBR','Pull'].map(d=>'<option '+(q.dest===d?'selected':'')+'>'+d+'</option>').join('')+'</select></label>'+
+        '<div class="import-actions"><button class="btn btn-ghost" data-i="lookup">Look up</button>'+(q.segment?'<button class="btn btn-ghost" data-i="reread">Read rotated</button>':'')+'<button class="btn btn-ghost" data-i="accept">Accept</button><button class="btn btn-ghost" data-i="reject">Reject</button></div>'+
+        '<div class="import-actions">'+[['Herald','https://www.comicbookherald.com/?s='],['YouTube','https://www.youtube.com/results?search_query='],['Comic Vine','https://comicvine.gamespot.com/search/?q='],['Metron','https://metron.cloud/search/?q=']].map(([name,url])=>'<a target="_blank" rel="noopener" href="'+url+encodeURIComponent(q.title)+'">'+name+'</a>').join('')+'</div></article>').join(''):'';
+  }
+  function addCandidate(c) {queue.push({...c,id:++serial,dest:'Library',decision:'Pending'});}
+  async function load(file) {
+    if(!file || busy) return;
+    try {
+      const bmp=await createImageBitmap(file);
+      const scale=Math.min(1,1800/bmp.width,1400/bmp.height);
+      canvas.width=Math.round(bmp.width*scale);canvas.height=Math.round(bmp.height*scale);
+      image=document.createElement('canvas');
+      image.width=canvas.width;image.height=canvas.height;
+      image.getContext('2d').drawImage(bmp,0,0,image.width,image.height);
+      bmp.close();
+      top=0;bottom=1;
+      const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      splits=mode==='bulk'?detectSplits(ctx.getImageData(0,0,canvas.width,canvas.height),canvas.width,canvas.height):[];
+      message='Review split lines before reading.';render();
+    } catch {message='Could not open this image.';render();}
+  }
+  dialog.addEventListener('change',e=>{
+    if(e.target.id==='import-mode'){mode=e.target.value;if(mode!=='bulk') splits=[];render();return;}
+    if(e.target.type==='file') load(e.target.files[0]);
+    const card=e.target.closest('.import-card');
+    if(card && e.target.dataset.field){const q=queue.find(x=>x.id===Number(card.dataset.id));q[e.target.dataset.field]=e.target.value;q.decision='Pending';}
+  });
+  dialog.addEventListener('input',e=>{
+    if(e.target.id==='crop-top'){top=Math.min(Number(e.target.value)/100,bottom-.1);draw();}
+    if(e.target.id==='crop-bottom'){bottom=Math.max(Number(e.target.value)/100,top+.1);draw();}
+    const card=e.target.closest('.import-card');
+    if(card && e.target.dataset.crop!==undefined){const q=queue.find(x=>x.id===Number(card.dataset.id));q.crop ||= [0,0,100,100];q.crop[Number(e.target.dataset.crop)]=Number(e.target.value);}
+    if(card && e.target.dataset.field){const q=queue.find(x=>x.id===Number(card.dataset.id));q[e.target.dataset.field]=e.target.value;q.decision='Pending';}
+  });
+  canvas.addEventListener('pointerdown',e=>{
+    if(mode!=='bulk') return;
+    const r=canvas.getBoundingClientRect(), x=Math.max(.01,Math.min(.99,(e.clientX-r.left)/r.width));
+    drag=splits.findIndex(s=>Math.abs(s-x)<.025);
+    if(drag<0){splits.push(x);drag=splits.length-1;}
+    canvas.setPointerCapture(e.pointerId);draw();
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(drag<0)return;
+    const r=canvas.getBoundingClientRect();splits[drag]=Math.max(.01,Math.min(.99,(e.clientX-r.left)/r.width));draw();
+  });
+  canvas.addEventListener('pointerup',()=>{if(drag>=0){splits.sort((a,b)=>a-b);drag=-1;render();}});
+  dialog.addEventListener('click',async e=>{
+    e.stopPropagation();
+    const button=e.target.closest('[data-i]');if(!button || busy && button.dataset.i!=='close') return;
+    const action=button.dataset.i, card=button.closest('.import-card'), q=card && queue.find(x=>x.id===Number(card.dataset.id));
+    if(action==='close'){close();return;}
+    if(action==='remove-line') splits.splice(Number(button.dataset.index),1);
+    if(action==='manual'){
+      const value=dialog.querySelector('#import-query').value.trim();if(!value)return;
+      addCandidate({title:/^\d{8,14}$/.test(value)?'':value,upc:/^\d{8,14}$/.test(value)?value:'',confidence:0});message='Candidate added for review.';
+    }
+    if(action==='ocr'){
+      busy=true; message='Reading segments. First use may download OCR data.';render();
+      const points=[0,...splits.slice().sort((a,b)=>a-b),1];
+      for(let i=0;i<points.length-1;i++){
+        const status=dialog.querySelector('#import-status');
+        if(status) status.textContent='Reading segment '+(i+1)+' of '+(points.length-1)+'…';
+        const part=document.createElement('canvas'), x=Math.round(points[i]*canvas.width), w=Math.max(1,Math.round(points[i+1]*canvas.width)-x);
+        const y=Math.round(top*canvas.height), h=Math.max(1,Math.round(bottom*canvas.height)-y);
+        const vertical=(mode==='bulk'||mode==='spine') && w<h*.65;
+        part.width=vertical?h:w;part.height=vertical?w:h;
+        const ctx=part.getContext('2d');
+        if(vertical){ctx.translate(0,w);ctx.rotate(-Math.PI/2);}
+        ctx.drawImage(image,x,y,w,h,0,0,w,h);
+        let result={text:'',confidence:0};
+        try {
+          if(mode==='upc' && 'BarcodeDetector' in window){
+            const codes=await new window.BarcodeDetector().detect(part);
+            if(codes.length) result={text:codes[0].rawValue,confidence:95};
+          }
+          if(!result.text) result=await recognize(part);
+        } catch { message='OCR unavailable. Enter details manually.'; }
+        const candidate=parseCandidate(result.text,result.confidence);
+        const upc=String(result.text||'').match(/\b\d{8,14}\b/)?.[0]||'';
+        if(mode==='upc' && upc) candidate.title='';
+        const item={...candidate,upc,segment:part};
+        if(candidate.title || upc){
+          const hit=await lookupCandidate(candidate.title,upc);
+          if(hit) Object.assign(item,{title:hit.title||candidate.title,author:hit.author||hit.creator||candidate.author,cover:hit.cover,source:hit.source});
+        }
+        addCandidate(item);
+      }
+      busy=false;if(!message.startsWith('OCR unavailable'))message='Review every candidate before adding.';
+    }
+    if(action==='lookup' && q){
+      busy=true; message='Looking up candidate…';render();
+      const hit=await lookupCandidate(q.title,q.upc);
+      if(hit) Object.assign(q,{title:hit.title||q.title,author:hit.author||hit.creator||q.author,cover:hit.cover||q.cover,source:hit.source,decision:'Pending'});
+      message=hit?'Match found. Review the details.':'No match. Edit manually.';busy=false;
+    }
+    if(action==='reread' && q?.segment){
+      busy=true;message='Reading rotated segment…';render();
+      const rotated=document.createElement('canvas');rotated.width=q.segment.width;rotated.height=q.segment.height;
+      const ctx=rotated.getContext('2d');ctx.translate(rotated.width,rotated.height);ctx.rotate(Math.PI);ctx.drawImage(q.segment,0,0);
+      try {const result=await recognize(rotated);Object.assign(q,parseCandidate(result.text,result.confidence),{decision:'Pending'});message='Review the new reading.';}
+      catch {message='OCR unavailable. Edit manually.';} busy=false;
+    }
+    if(action==='crop-read' && q?.segment){
+      const [l,t,r,b]=q.crop||[0,0,100,100], src=q.segment;
+      if(r<=l || b<=t){message='Crop edges must leave a positive area.';render();return;}
+      const crop=document.createElement('canvas');
+      crop.width=Math.max(1,Math.round(src.width*(r-l)/100));
+      crop.height=Math.max(1,Math.round(src.height*(b-t)/100));
+      crop.getContext('2d').drawImage(src,src.width*l/100,src.height*t/100,crop.width,crop.height,0,0,crop.width,crop.height);
+      busy=true;message='Reading crop…';render();
+      try {const result=await recognize(crop);Object.assign(q,parseCandidate(result.text,result.confidence),{decision:'Pending'});message='Review the cropped reading.';}
+      catch {message='OCR unavailable. Edit manually.';} busy=false;
+    }
+    if(action==='accept' && q && q.title.trim()) q.decision='Accepted';
+    if(action==='reject' && q) q.decision='Rejected';
+    if(action==='high') for(const item of queue) if(item.confidence>=85 && item.title && item.decision==='Pending' && !duplicate(item)) item.decision='Accepted';
+    if(action==='commit'){
+      const accepted=queue.filter(item=>item.decision==='Accepted' && item.title.trim());
+      if(accepted.length){onAdd(accepted);queue=queue.filter(item=>!accepted.includes(item));message=accepted.length+' candidate(s) added.';}
+    }
+    render();
+  });
+  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+  render();dialog.showModal();
+}
