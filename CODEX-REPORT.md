@@ -30,3 +30,15 @@ From this folder, run `node preview.mjs` and open `http://127.0.0.1:8765/issue-o
 ## Publishing
 
 Git is present only as the macOS command-line-tools launcher in this environment. `git --version` reports that developer tools are unavailable. The `gh` command was not found. No public repository or Pages deployment has been created. Both briefs are explicitly ignored. The commit attempt used an explicit file list and failed at git add because macOS could not locate developer tools. No commit was made. Authentication could not be checked without gh. The intended destination is `trebouncee/issue-one-tester` only.
+
+## Home winner build
+
+Home is now the default for missing or unknown hashes. Primary navigation contains Home, Library, Pull, TBR and Search. The header uses the existing book mark and a CSS wordmark.
+
+Home derives Latest Read from completed issues ordered by completion date, with finished-run fallback. Next Issue uses the main-line selector, then active lanes, then TBR or Pull. Continue focuses the issue in the run drawer, and Mark read uses the existing persisted completion and undo flow. TBR and Continue Reading show real cover rails. Counts and the pull strip come from the current catalog and release dates.
+
+An empty catalog shows a book mark, Add a comic, Import / Search and zero counts. No sample covers or records are seeded.
+
+Changed `js/home.js`, `js/templates.js`, `js/app.js`, `js/auto-import.js`, `js/store.js`, `styles.css`, `index.html`, `sw.js`, `.gitignore` and this report. JavaScript import version references were updated to 13. The service worker uses cache v13. The Home brief and reference image are ignored.
+
+All JavaScript passed syntax checks. In-memory rendering checks covered the blank state, five tabs, latest read, next issue and action identifiers. The existing photo-import unit checks also passed. Visual browser and device QA of this Home build remain outstanding. No commit or push was performed.
