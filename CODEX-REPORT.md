@@ -43,7 +43,7 @@ Changed `js/home.js`, `js/templates.js`, `js/app.js`, `js/auto-import.js`, `js/s
 
 All JavaScript passed syntax checks. In-memory rendering checks covered the blank state, five tabs, latest read, next issue and action identifiers. The existing photo-import unit checks also passed. Visual browser and device QA of this Home build remain outstanding. No commit or push was performed.
 
-## Next-read recommendations (v14)
+## Next-read recommendations (v15)
 
 Finishing a run now suggests what to read next in the same character /
 storyline / universe. Curated story paths in `js/data.js` order the follow-ups
@@ -62,6 +62,6 @@ Each card has red Matte step markers, rationale, + Library / Pull / TBR
 actions (prefilled quick-add, confirm before saving) and a Comic Book Herald
 reading-order link. Blank seed unchanged: zero runs/pull/TBR, no suggestions.
 
-Version references and service-worker cache bumped to 14.
+Version references and service-worker cache bumped to 15 (8 suggestions shown so the path destination, e.g. Avengers vs. X-Men, is visible).
 `node tests/next-reads.mjs` covers Second Coming → Generation Hope → AvX
 ordering, owned/pull dedupe, generic matching and the blank state.

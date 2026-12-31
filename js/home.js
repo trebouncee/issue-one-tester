@@ -1,5 +1,5 @@
-import * as D from './data.js?v=14';
-import { icon } from './icons.js?v=14';
+import * as D from './data.js?v=15';
+import { icon } from './icons.js?v=15';
 
 export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
   const runs=state.runs.filter(r=>!r.archived);
@@ -62,7 +62,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
     } else if(fallback) {
       body+='<a class="home-next home-card" href="#'+fallback.route+'">'+coverBox(fallback.cover,fallback.title,'home-next-cover')+'<div class="home-card-info"><span class="home-kicker">Up next</span><h2>'+esc(fallback.title)+'</h2><small>Open '+(fallback.route==='shelf'?'TBR':'Pull')+'</small></div></a>';
     } else body+='<p class="home-muted">No next issue tracked yet.</p>';
-    const rec=D.nextReads(state,6);
+    const rec=D.nextReads(state,8);
     if(rec.source && rec.items.length) {
       body+=sectionHead('Read next','runs','Library')+
         '<p class="home-rec-source">Finished <strong>'+esc(rec.source.title)+'</strong>'+(rec.pathLabel?' · '+esc(rec.pathLabel):'')+'</p>'+

@@ -1,6 +1,6 @@
-import { icon } from './icons.js?v=14';
-import { homeDashboard } from './home.js?v=14';
-import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=14';
+import { icon } from './icons.js?v=15';
+import { homeDashboard } from './home.js?v=15';
+import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=15';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
   activeRuns, archivedRuns, runsByLane, nextMainRun, nextPlannedSequenceItem, sideLaneRuns,
@@ -9,7 +9,7 @@ import {
   getShelfItem, countedIssues, childIssues, physicalRuns, shelfStatusOfRun, isPhysicalRun,
   linkedRuns, combinedGroupProgress, linkCandidates, progressEntities,
   nextReads, recommendationsForRun, isFinishedRun
-} from './data.js?v=14';
+} from './data.js?v=15';
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -17,7 +17,7 @@ export function esc(value) {
 
 const LOGO_SRC = LOGO;
 const BUCKET_ART = { characters: BUCKET_CHARACTERS, universes: BUCKET_UNIVERSES, storylines: BUCKET_STORYLINES };
-const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=14';
+const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=15';
 function logoMark(cls = 'empty-logo') {
   return `<span class="${cls}" aria-hidden="true"><img src="${LOGO_SRC}" alt=""></span>`;
 }
@@ -543,7 +543,7 @@ export function runsViewHTML(state, ui) {
         ${f.query || f.category !== 'all' || f.lane !== 'all' ? '<button type="button" class="text-btn" data-action="clear-filters">Clear filters</button>' : ''}
       </div>
     </div>
-    ${(f.lane === 'finished' || f.lane === 'all') ? nextReadsHTML(state, { limit: 6 }) : ''}
+    ${(f.lane === 'finished' || f.lane === 'all') ? nextReadsHTML(state, { limit: 8 }) : ''}
     ${isEmpty ? `<div class="empty-state">
       ${logoMark()}
       <p class="eyebrow">Nothing here</p>
@@ -1105,7 +1105,7 @@ export function drawerHTML(state, runId) {
           ${progressLine(run)}
           <p class="drawer-next">${run.archived ? 'Archived — restore to return it to its lane.' : combined ? (combined.complete ? 'All issues checked across linked editions.' : combined.nextLabel ? `Next in the linked series: ${esc(combined.nextLabel)}` : `Combined progress: ${esc(combined.label)}`) : p.complete ? (run.lane === 'finished' ? 'Finished. Completed runs are kept out of active lanes.' : 'All issues checked. Its lane is preserved.') : next ? `Next up: ${esc(issueLabel(next))}` : p.unknown ? 'Progress is not tracked yet — no issue rows in this run.' : 'No unchecked issue.'}</p>
         </div>
-        ${isFinishedRun(run) ? `<section class="drawer-section drawer-next-reads">${nextReadsHTML(state, { run, limit: 6, heading: 'Read next' })}</section>` : ''}
+        ${isFinishedRun(run) ? `<section class="drawer-section drawer-next-reads">${nextReadsHTML(state, { run, limit: 8, heading: 'Read next' })}</section>` : ''}
         ${(combined || candidates.length) ? `<section class="drawer-section linked-section" aria-labelledby="drawer-linked-label">
           <h3 id="drawer-linked-label" class="drawer-label">Linked editions</h3>
           ${combined ? `<div class="linked-combined">

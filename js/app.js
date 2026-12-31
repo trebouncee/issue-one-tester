@@ -1,11 +1,11 @@
-import * as D from './data.js?v=14';
-import * as T from './templates.js?v=14';
-import { Store } from './store.js?v=14';
-import { icon } from './icons.js?v=14';
-import { createDictation } from './voice.js?v=14';
-import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=14';
-import { applyRunAccent } from './theme.js?v=14';
-import { openAutoImport } from './auto-import.js?v=14';
+import * as D from './data.js?v=15';
+import * as T from './templates.js?v=15';
+import { Store } from './store.js?v=15';
+import { icon } from './icons.js?v=15';
+import { createDictation } from './voice.js?v=15';
+import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=15';
+import { applyRunAccent } from './theme.js?v=15';
+import { openAutoImport } from './auto-import.js?v=15';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats' };
@@ -126,7 +126,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=14', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=15', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
