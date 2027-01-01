@@ -1,15 +1,16 @@
 import {decodeBarcode, recognizeImage} from './decode.js?v=22';
 import {normalizeCode, parseCode} from './lookup.js?v=22';
 import * as D from './data.js?v=22';
-import * as T from './templates.js?v=30';
-import { mountReader, wireLibbyLinks } from './reader.js?v=26';
+import * as T from './templates.js?v=31';
+import { mountReader, wireLibbyLinks, listBooks, applyReaderProgress } from './reader.js?v=31';
 import { Store } from './store.js?v=22';
 import { icon } from './icons.js?v=22';
 import { createDictation } from './voice.js?v=22';
 import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=22';
 import { applyRunAccent } from './theme.js?v=22';
 import { openAutoImport } from './auto-import.js?v=22';
-import { addPanels, updatePanel, removePanel, restorePanel, loadPanels } from './panels.js?v=26';
+import { addPanels, updatePanel, removePanel, restorePanel, loadPanels, savePanels } from './panels.js?v=26';
+import { buildEnvelope, parseEnvelope, mergePanels, mergeReaderProgress, collectReaderProgress, savePendingProgress, LAST_BACKUP_KEY } from './backup.js?v=31';
 import { SEEDED_PANELS } from './panel-art.js?v=30';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats', 'reader'];
@@ -761,7 +762,7 @@ function openData() {
   flushNoteInput();
   destroyDictations();
   stopScanner();
-  ui.data = { mergeText: '', mergePreview: null, error: '', rawRemote: null };
+  ui.data = { mergeText: '', mergePreview: null, error: '', rawRemote: null, lastBackup: (() => { try { return localStorage.getItem(LAST_BACKUP_KEY) || ''; } catch (_) { return ''; } })() };
   ui.overlay = { type: 'data' };
   renderOverlay();
   focusOverlay();
@@ -769,31 +770,50 @@ function openData() {
 
 function closeData() {
   ui.overlay = null;
-  ui.data = { mergeText: '', mergePreview: null, error: '', rawRemote: null };
+  ui.data = { mergeText: '', mergePreview: null, error: '', rawRemote: null, lastBackup: (() => { try { return localStorage.getItem(LAST_BACKUP_KEY) || ''; } catch (_) { return ''; } })() };
   renderOverlay();
 }
 
-function exportBackup() {
+async function buildBackupEnvelope() {
+  const state = store.getState();
+  let books = [];
+  try { books = await listBooks(); } catch (_) { books = []; }
+  return buildEnvelope({
+    library: state,
+    panels: loadPanels(),
+    readerProgress: collectReaderProgress(localStorage, books),
+    deviceId: state.sync?.deviceId || null
+  });
+}
+async function exportBackup() {
   try {
-    const state = store.getState();
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `issue-one-backup-${D.toDateKey(new Date())}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    showToast('Backup downloaded.');
-  } catch (_) {
-    showToast('Could not create a download here — copy the merge code instead.');
+    const envelope = await buildBackupEnvelope();
+    const json = JSON.stringify(envelope, null, 2);
+    const name = `issue-one-backup-${D.toDateKey(new Date())}.json`;
+    const file = new File([json], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+      await navigator.share({ files: [file], title: 'Issue One backup' });
+      showToast('Backup shared — save it to iCloud Drive or Drive.');
+    } else {
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('Backup downloaded.');
+    }
+    try { localStorage.setItem(LAST_BACKUP_KEY, new Date().toLocaleString()); } catch (_) {}
+    if (json.length > 8 * 1024 * 1024) showToast('Heads up: backup is over 8 MB (panels included).');
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    showToast('Could not create a backup here — copy the merge code instead.');
   }
 }
 
 async function copyMergeCode() {
   try {
-    const json = JSON.stringify(store.getState());
+    const json = JSON.stringify(await buildBackupEnvelope());
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(json);
       showToast('Merge code copied.');
@@ -803,7 +823,7 @@ async function copyMergeCode() {
   } catch (_) {
     const ta = document.getElementById('merge-text');
     if (ta) {
-      ta.value = JSON.stringify(store.getState());
+      ta.value = JSON.stringify(await buildBackupEnvelope());
       ta.focus();
       ta.select();
       ui.data.mergeText = ta.value;
@@ -827,9 +847,11 @@ function previewMergeFromText(text) {
   }
   try {
     const parsed = JSON.parse(trimmed);
-    const result = D.mergeStates(store.getState(), parsed);
-    ui.data.rawRemote = parsed;
-    ui.data.mergePreview = { ...result.summary, changes: result.changes || [] };
+    const envelope = parseEnvelope(parsed);
+    const result = D.mergeStates(store.getState(), envelope.library);
+    const panelMerge = mergePanels(loadPanels(), envelope.panels);
+    ui.data.rawRemote = envelope;
+    ui.data.mergePreview = { ...result.summary, changes: result.changes || [], panelsAdded: panelMerge.added, progressCount: envelope.readerProgress.length };
   } catch (err) {
     ui.data.error = err?.message || 'That did not parse as an Issue One backup.';
   }
@@ -839,7 +861,15 @@ function previewMergeFromText(text) {
 function applyMerge() {
   if (!ui.data.rawRemote) return;
   try {
-    const summary = store.mergeRemoteState(ui.data.rawRemote);
+    const envelope = ui.data.rawRemote && ui.data.rawRemote.library ? ui.data.rawRemote : parseEnvelope(ui.data.rawRemote);
+    const summary = store.mergeRemoteState(envelope.library);
+    const panelMerge = mergePanels(loadPanels(), envelope.panels);
+    if (panelMerge.added) savePanels(panelMerge.panels);
+    if (envelope.readerProgress.length) {
+      savePendingProgress(localStorage, envelope.readerProgress);
+      applyReaderProgress(envelope.readerProgress).catch(() => undefined);
+    }
+    summary.panelsAdded = panelMerge.added;
     ui.data.mergePreview = null;
     ui.data.rawRemote = null;
     ui.data.mergeText = '';
@@ -850,6 +880,7 @@ function applyMerge() {
     if (summary.issuesAdded) parts.push(`+${summary.issuesAdded} issues`);
     if (summary.pullsAdded) parts.push(`+${summary.pullsAdded} pulls`);
     if (summary.shelfAdded) parts.push(`+${summary.shelfAdded} shelf`);
+    if (summary.panelsAdded) parts.push(`+${summary.panelsAdded} panels`);
     const tail = parts.length ? parts.join(' · ') : 'no new rows';
     showToast(`Merged safely (${tail}). Local check-offs, ratings and notes kept.`, 'Undo', () => { store.undo(); showToast('Merge undone.'); });
   } catch (err) {

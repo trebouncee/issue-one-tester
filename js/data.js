@@ -1152,6 +1152,7 @@ function normalizeSequence(raw, index) {
 export function normalizeState(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('That file does not contain an Issue One backup.');
   let source = raw;
+  if (!Array.isArray(source.runs) && source.library && typeof source.library === 'object') source = source.library;
   if (!Array.isArray(source.runs) && source.state && typeof source.state === 'object') source = source.state;
   if (!Array.isArray(source.runs) && source.data && typeof source.data === 'object') source = source.data;
   if (Array.isArray(source)) source = { runs: source };

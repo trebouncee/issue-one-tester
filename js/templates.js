@@ -1314,16 +1314,17 @@ export function dataHTML(state, ui) {
       <section class="data-section" aria-labelledby="backup-title">
         <h3 class="drawer-label" id="backup-title">Backup &amp; move between devices</h3>
         <div class="data-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-action="export-data">${icon('download')} Export backup</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="export-data">${icon('download')} Back up to iCloud / Drive</button>
+          <label class="btn btn-ghost btn-sm file-btn">${icon('upload')} Restore backup<input type="file" accept="application/json,.json,text/plain" data-import-file></label>
           <button type="button" class="btn btn-ghost btn-sm" data-action="copy-merge">${icon('copy')} Copy merge code</button>
         </div>
-        <p class="field-hint">Tabs on this device merge automatically while open. Between devices: export or copy on one, then merge on the other. Nothing is uploaded to a server.</p>
+        <p class="field-hint">One-tap backup includes library, pull, TBR, your uploaded panels and reader progress (reader book files stay on this device). On iPhone choose <strong>Save to Files → iCloud Drive</strong>; on Android choose <strong>Drive</strong>. Restore picks the file back from iCloud Drive, Drive or Files and merges — local check-offs always win, nothing is overwritten.${d.lastBackup ? ` Last backup: ${esc(d.lastBackup)}.` : ''}</p>
       </section>
       <section class="data-section" aria-labelledby="import-title">
         <h3 class="drawer-label" id="import-title">Import &amp; merge safely</h3>
         <div class="import-row">
           <label class="btn btn-ghost btn-sm file-btn">${icon('upload')} Choose JSON backup<input type="file" accept="application/json,.json,text/plain" data-import-file></label>
-          <span class="field-hint">Reads Issue One backup JSON files with a runs list.</span>
+          <span class="field-hint">Reads Issue One backup files (new envelope or old JSON).</span>
         </div>
         <label class="form-field"><span>Or paste a merge code / backup JSON</span><textarea id="merge-text" rows="3" placeholder="Paste JSON here…">${esc(d.mergeText || '')}</textarea></label>
         <div class="data-actions">
@@ -1336,6 +1337,7 @@ export function dataHTML(state, ui) {
           <li>${merge.issuesAdded} issue row${merge.issuesAdded === 1 ? '' : 's'} added · ${merge.issuesPreserved} local check-off${merge.issuesPreserved === 1 ? '' : 's'} preserved</li>
           <li>${merge.pullsAdded} pull item${merge.pullsAdded === 1 ? '' : 's'} added · ${merge.pullsUpdated} updated</li>
           <li>${merge.shelfAdded} shelf book${merge.shelfAdded === 1 ? '' : 's'} added · ${merge.shelfUpdated} updated</li>
+          <li>${merge.panelsAdded || 0} panel${(merge.panelsAdded || 0) === 1 ? '' : 's'} added · ${merge.progressCount || 0} reader progress entr${(merge.progressCount || 0) === 1 ? 'y' : 'ies'} (max page wins)</li>
         </ul>
         ${Array.isArray(merge.changes) ? (merge.changes.length ? `<div class="merge-changes" role="list" aria-label="Row-by-row merge preview">
           <p class="eyebrow">Row by row</p>

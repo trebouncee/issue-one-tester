@@ -2,6 +2,7 @@
 // CBZ (ZIP of page images), PDF (browser viewer), EPUB (spine chapters).
 // No uploads to a server, no DRM circumvention: encrypted/DRM files are refused.
 
+import { bookKeyOf, PENDING_PROGRESS_KEY } from './backup.js?v=31';
 const DB_NAME = 'issue-one-reader-v1';
 const STORE = 'books';
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
@@ -295,11 +296,11 @@ async function addFiles(files) {
     try {
       const info = await inspectFile(file);
       const now = Date.now();
-      await putBook({
+      await putBook(await applyPendingToBook({
         id: `book-${now}-${Math.random().toString(36).slice(2, 8)}`,
         title: info.title, format: info.format, total: info.total,
         size: file.size, file, page: 1, addedAt: now, updatedAt: now,
-      });
+      }));
       added += 1;
     } catch (err) {
       setStatus(err.message || `Could not add ${file.name}.`);
@@ -490,4 +491,30 @@ export function closeReader() {
   document.body.classList.remove('reader-open');
   session = null;
   if (rootEl?.isConnected) mountReader(rootEl, toastFn);
+}
+
+// Phase 1 backup: apply restored reader progress (max page wins, never rewinds).
+export async function applyReaderProgress(entries = []) {
+  let applied = 0;
+  try {
+    const books = await listBooks();
+    for (const book of books) {
+      const key = bookKeyOf(book);
+      const hit = (entries || []).find(e => e && (e.bookKey === key || e.bookId === book.id));
+      if (hit && Number(hit.page) > Number(book.page || 1)) {
+        book.page = Math.min(Number(hit.page), book.total || Number(hit.page));
+        await saveProgress(book);
+        applied += 1;
+      }
+    }
+  } catch (_) { /* pending copy still applies on add */ }
+  return applied;
+}
+async function applyPendingToBook(book) {
+  try {
+    const pending = JSON.parse(localStorage.getItem(PENDING_PROGRESS_KEY) || '[]');
+    const hit = (Array.isArray(pending) ? pending : []).find(e => e && e.bookKey === bookKeyOf(book));
+    if (hit && Number(hit.page) > 1) book.page = Math.min(Number(hit.page), book.total || Number(hit.page));
+  } catch (_) { /* optional */ }
+  return book;
 }
