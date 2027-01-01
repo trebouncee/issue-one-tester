@@ -133,7 +133,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=25', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=28', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
