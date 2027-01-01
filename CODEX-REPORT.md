@@ -229,3 +229,9 @@ Staged locally in `upload-staging/v22/`. No push or deployment performed. Earlie
 - `js/templates.js`
 - `tests/qa-v22.mjs`
 - `CODEX-REPORT.md`
+
+## v23 onboarding / empty-state clarity
+
+Blank-state copy now states the product plainly: track what you own, follow reading orders, get what to read next — not a reader yet. Home onboarding is a three-step matte-black card (Add what you own → Put it in order → Check off, get next) with the catalog framed as secondary detail-fill and the reading order as the core. Library, Pull, TBR and Search empty states use the same framing; "Archival catalog" / "Personal catalog" labels are gone (brand sub is now "Reading-order tracker"). Boot screen and meta description carry the same promise. No Vision tab, seed/storage unchanged (`issue-one-tester:v1`, blank 0/0/0). Cache/service-worker bumped to v23 for changed modules.
+
+Verification: `tests/onboarding-v23.mjs` asserts the core phrases, catalog-secondary framing, tab set without Vision, matte onboarding style and v23 refs. Live blank-state QA screenshot in the Vision workspace `issue-one-tester-qa-v23/`.

@@ -1108,3 +1108,20 @@ kbd { display: inline-block; padding: 1px 5px; border-radius: 5px; background: v
 /* Transparent book mark */
 .brand-logo,.header-logo img,.empty-logo img,.home-empty-logo img,.boot-mark img { object-fit:contain; }
 .brand-mark,.header-logo,.empty-logo,.home-empty-logo { border-radius:0; background:transparent; }
+
+/* v23 onboarding / empty-state clarity — matte black, covers supply color */
+.home-onboarding { align-items: stretch; text-align: left; padding: clamp(22px, 5vw, 40px); background: #050506; }
+.home-onboarding .home-empty-logo { margin-bottom: 16px; }
+.home-onboarding .home-kicker { letter-spacing: .14em; text-transform: uppercase; font-weight: 800; }
+.home-onboarding h1 { font-size: clamp(30px, 7vw, 52px); letter-spacing: -.03em; margin: 6px 0 10px; }
+.home-onboarding .home-lead { color: #f2f2f2; font-size: clamp(16px, 3.5vw, 20px); line-height: 1.45; max-width: 34ch; margin: 0 0 20px; }
+.home-steps { list-style: none; counter-reset: home-step; display: grid; gap: 10px; margin: 0 0 18px; padding: 0; }
+.home-steps li { counter-increment: home-step; display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; align-items: start; padding: 13px 14px; border: 1px solid #232326; border-radius: 13px; background: #0b0b0d; }
+.home-steps li::before { content: counter(home-step); grid-row: span 2; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #3a3a3e; border-radius: 50%; color: #fff; font-weight: 800; font-size: 14px; background: #000; }
+.home-steps strong { color: #fff; font-size: 15px; }
+.home-steps span { color: #a8a8ad; font-size: 14px; line-height: 1.4; }
+.home-onboarding .home-note { color: #bdbdc2; max-width: 58ch; margin: 0 0 20px; font-size: 14px; line-height: 1.55; }
+.home-onboarding .home-note strong { color: #fff; }
+.home-onboarding .home-empty-actions { margin-bottom: 14px; }
+.home-onboarding .home-blank-note { color: #7d7d83; font-size: 12.5px; margin: 0; }
+@media (min-width: 720px) { .home-steps { grid-template-columns: repeat(3, 1fr); } .home-steps li { grid-template-columns: 1fr; } .home-steps li::before { margin-bottom: 8px; } }

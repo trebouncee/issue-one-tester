@@ -1,5 +1,5 @@
 import { icon } from './icons.js?v=22';
-import { homeDashboard } from './home.js?v=22';
+import { homeDashboard } from './home.js?v=23';
 import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=22';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
@@ -128,7 +128,7 @@ const MOBILE_TABS = [
 ];
 
 export function sidebarHTML(state, ui) {
-  return `<a class="brand" href="#home" aria-label="Issue One home"><span class="brand-mark" aria-hidden="true"><img class="brand-logo" src="${LOGO_SRC}" alt=""></span><span class="brand-text"><span class="brand-name">Issue One</span><span class="brand-sub">Personal catalog</span></span></a>
+  return `<a class="brand" href="#home" aria-label="Issue One home"><span class="brand-mark" aria-hidden="true"><img class="brand-logo" src="${LOGO_SRC}" alt=""></span><span class="brand-text"><span class="brand-name">Issue One</span><span class="brand-sub">Reading-order tracker</span></span></a>
   <nav class="rail-nav" aria-label="Primary">
     ${NAV.map((n) => {
       const count = navCount(state, n.key);
@@ -147,7 +147,7 @@ export function sidebarHTML(state, ui) {
   <div class="rail-foot">
     <span class="signal-dot" aria-hidden="true"></span>
     <span>Local-first · saves on this device</span>
-    <span class="rail-foot-small">Local catalog: ${state.runs.length} run${state.runs.length === 1 ? '' : 's'} / ${state.runs.reduce((sum, r) => sum + (r.issues?.length || 0), 0)} rows</span>
+    <span class="rail-foot-small">Reading order: ${state.runs.length} run${state.runs.length === 1 ? '' : 's'} / ${state.runs.reduce((sum, r) => sum + (r.issues?.length || 0), 0)} rows</span>
   </div>`;
 }
 
@@ -257,9 +257,9 @@ function heroHTML(state, ui) {
   }
   return `<div class="empty-state empty-hero">
     ${logoMark()}
-    <p class="eyebrow">Main line clear</p>
-    <h2>Nothing waiting on the main spine.</h2>
-    <p>Finished runs stay finished. Add a run or move something from Up Next when you're ready.</p>
+    <p class="eyebrow">Your reading order</p>
+    <h2>Nothing up next yet.</h2>
+    <p>Add a run or move something from Up Next. Check issues off as you read and this spot always shows what to read next.</p>
     <div class="empty-actions"><button type="button" class="btn btn-primary" data-action="open-quick">${icon('plus')} Add a run</button><a class="btn btn-ghost" href="#runs">Open Runs</a></div>
   </div>`;
 }
@@ -510,7 +510,7 @@ export function runsViewHTML(state, ui) {
   const isEmpty = list.length === 0;
   return `<section class="view runs-view" aria-labelledby="runs-title">
     <header class="view-head">
-      <div><p class="eyebrow">Archival catalog</p><h1 id="runs-title" class="display-xl">Library</h1></div>
+      <div><p class="eyebrow">Your reading order</p><h1 id="runs-title" class="display-xl">Library</h1></div>
       <div class="view-actions">
         <a class="btn btn-ghost btn-sm" href="#stats">${icon('stats')} Stats</a>
         <button type="button" class="btn btn-ghost btn-sm" data-action="open-auto-import">${icon('scan')} Photo import</button>
@@ -522,7 +522,7 @@ export function runsViewHTML(state, ui) {
       <span><strong>${state.runs.length}</strong> run${state.runs.length === 1 ? '' : 's'} loaded</span>
       <span><strong>${totalIssueRows}</strong> issue rows</span>
       <span><strong>${archiveCount}</strong> archived</span>
-      <span class="muted">Catalog: ${state.runs.length} run${state.runs.length === 1 ? '' : 's'} / ${totalIssueRows} issue row${totalIssueRows === 1 ? '' : 's'} loaded</span>
+      <span class="muted">Reading order is the core — catalog details just help fill in titles.</span>
     </div>
     <div class="filter-bar">
       <label class="search-box">${icon('search')}<span class="sr-only">Search library</span><input id="run-search" type="search" placeholder="Search titles, creators, notes" value="${esc(f.query)}" autocomplete="off"></label>
@@ -543,9 +543,9 @@ export function runsViewHTML(state, ui) {
     ${(f.lane === 'finished' || f.lane === 'all') ? nextReadsHTML(state, { limit: 8 }) : ''}
     ${isEmpty ? `<div class="empty-state">
       ${logoMark()}
-      <p class="eyebrow">Nothing here</p>
-      <h2>${state.runs.length ? 'No runs match these filters.' : 'No runs loaded yet.'}</h2>
-      <p>${state.runs.length ? 'Try a wider lane or clear the search.' : 'Add a run by hand, scan a cover, or import a backup from Data & sync.'}</p>
+      <p class="eyebrow">${state.runs.length ? 'Nothing here' : 'Start here'}</p>
+      <h2>${state.runs.length ? 'No runs match these filters.' : 'Your reading order starts empty.'}</h2>
+      <p>${state.runs.length ? 'Try a wider lane or clear the search.' : 'Track what you own: add a run by UPC, cover photo, or name, then put it in Now Reading or Up Next. Catalog lookup only fills details — the order is yours.'}</p>
       <div class="empty-actions">
         ${state.runs.length ? '<button type="button" class="btn btn-primary" data-action="clear-filters">Clear filters</button>' : `<button type="button" class="btn btn-primary" data-action="open-quick">${icon('plus')} Add a run</button>`}
         <button type="button" class="btn btn-ghost" data-action="open-data">${icon('sync')} Import</button>
@@ -598,7 +598,7 @@ export function pullViewHTML(state, ui) {
       ${logoMark()}
       <p class="eyebrow">${ui.showArchivedPull ? 'Archive' : 'Pull list'}</p>
       <h2>${ui.showArchivedPull ? 'No archived pull items.' : 'Nothing on the pull list yet.'}</h2>
-      <p>${ui.showArchivedPull ? 'Removed pull items will be listed here if you archive instead of delete.' : 'Add a title with its release date and FOC, or scan a UPC at the shop.'}</p>
+      <p>${ui.showArchivedPull ? 'Removed pull items will be listed here if you archive instead of delete.' : 'Add a title with its release date and FOC, or scan a UPC at the shop. Pull tracks what\'s coming; your reading order decides what\'s next.'}</p>
       <div class="empty-actions"><button type="button" class="btn btn-primary" data-action="open-quick" data-quick-mode="pull">${icon('plus')} Add pull item</button></div>
     </div>` : `<div class="pull-list" role="list" aria-label="Pull list items">
       ${items.map((p) => pullItemHTML(state, p, summary)).join('')}
@@ -731,8 +731,8 @@ export function shelfViewHTML(state, ui) {
       <div class="section-head section-head-tight"><p class="eyebrow">On the shelf</p><h2 class="section-title section-title-sm" id="listed-title">Owned books</h2></div>
       ${listedOwnedRuns.length + ownedItems.length === 0 ? `<div class="empty-state empty-compact">
         ${logoMark()}
-        <h3>No owned books loaded yet.</h3>
-        <p>${tbr.legacyCount ? `The ${tbr.legacyCount} legacy books are safely counted above. ` : ''}Add one with Quick add, scan a spine, or merge a backup.</p>
+        <h3>Nothing tracked as owned yet.</h3>
+        <p>${tbr.legacyCount ? `The ${tbr.legacyCount} legacy books are safely counted above. ` : ''}Track what you own so your TBR and reading order stay honest. Add one with Quick add, scan a spine, or merge a backup.</p>
         <div class="empty-actions"><button type="button" class="btn btn-primary" data-action="open-quick" data-quick-mode="shelf">${icon('plus')} Add a physical book</button><button type="button" class="btn btn-ghost" data-action="open-scan" data-scan-mode="spine">${icon('scan')} Scan spine</button></div>
       </div>` : `<div class="shelf-list" role="list" aria-label="Physical shelf books">
         ${listedOwnedRuns.map((r) => `<article class="shelf-item ${r.archived ? 'is-archived' : ''}" data-shelf-run="${esc(r.id)}">
@@ -1028,7 +1028,7 @@ export function searchViewHTML(state, ui) {
 
   return `<section class="view search-view" aria-labelledby="search-title">
     <header class="view-head search-head">
-      <div><p class="eyebrow">Archival index</p><h1 id="search-title" class="display-xl">Search</h1></div>
+      <div><p class="eyebrow">Your reading order</p><h1 id="search-title" class="display-xl">Search</h1></div>
       <span class="search-index-pill">${icon('search')} Indexed on this device</span>
     </header>
     <div class="search-hero">
@@ -1039,9 +1039,9 @@ export function searchViewHTML(state, ui) {
     ${hasQuery ? `<div class="view-actions"><button type="button" class="btn btn-ghost" data-action="open-search-lookup">${icon('search')} Look up online</button></div>` : ''}
     ${!hasQuery && runs.length === 0 ? `<div class="empty-state search-empty">
       ${logoMark()}
-      <p class="eyebrow">Archival index</p>
-      <h2>Nothing indexed yet.</h2>
-      <p>Add your first run and it will appear here under Characters, Universes and Storylines.</p>
+      <p class="eyebrow">Start here</p>
+      <h2>Nothing to search yet.</h2>
+      <p>Search covers your own reading order — characters, universes and storylines in what you track. Add your first run to begin; the catalog is secondary.</p>
       <div class="empty-actions"><button type="button" class="btn btn-primary" data-action="open-quick">${icon('plus')} Add a run</button></div>
     </div>` : ''}
     <div class="bucket-grid">

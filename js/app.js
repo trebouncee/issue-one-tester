@@ -1,7 +1,7 @@
 import {decodeBarcode, recognizeImage} from './decode.js?v=22';
 import {normalizeCode, parseCode} from './lookup.js?v=22';
 import * as D from './data.js?v=22';
-import * as T from './templates.js?v=22';
+import * as T from './templates.js?v=23';
 import { Store } from './store.js?v=22';
 import { icon } from './icons.js?v=22';
 import { createDictation } from './voice.js?v=22';
@@ -128,7 +128,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=22', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=23', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
