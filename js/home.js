@@ -1,5 +1,5 @@
-import * as D from './data.js?v=16';
-import { icon } from './icons.js?v=16';
+import * as D from './data.js?v=18';
+import { icon } from './icons.js?v=18';
 
 export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
   const runs=state.runs.filter(r=>!r.archived);

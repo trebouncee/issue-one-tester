@@ -1,3 +1,5 @@
+import {decodeBarcode, recognizeImage} from './decode.js?v=18';
+export {lookupBarcodeOnline} from './lookup.js?v=18';
 // Real camera + barcode/text detection. Every unsupported path falls back to a photo or typed review.
 export function cameraSupported() {
   return typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -51,38 +53,23 @@ export function createScanner({ video, mode = 'cover', onStatus, onBarcode, onCa
   }
 
   async function startBarcodeLoop(gen) {
-    if (!('BarcodeDetector' in window)) {
-      status('ready', 'Live barcode detection is not supported in this browser. Align the UPC and tap Capture.');
-      return;
-    }
-    try {
-      let formats;
-      if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
-        const supported = await window.BarcodeDetector.getSupportedFormats();
-        formats = supported.filter((f) => ['upc_a', 'upc_e', 'ean_13', 'ean_8', 'code_128', 'code_39'].includes(f));
-      }
-      detector = formats && formats.length ? new window.BarcodeDetector({ formats }) : new window.BarcodeDetector();
-    } catch (_) {
-      detector = null;
-      status('ready', 'Align the UPC in the frame and tap Capture.');
-      return;
-    }
-    if (!detector || gen !== generation) return;
     const tick = async () => {
       if (!running || gen !== generation) return;
       try {
         if (video && video.readyState >= 2 && video.videoWidth > 0) {
-          const codes = await detector.detect(video);
-          if (codes && codes.length) {
-            const raw = String(codes[0].rawValue || '').trim();
-            if (raw && raw !== lastCode) {
-              lastCode = raw;
-              if (typeof onBarcode === 'function') onBarcode(raw, codes[0].format || '');
-            }
+          const raw = await decodeBarcode(video);
+          if (raw && running && gen === generation && raw !== lastCode) {
+            lastCode = raw;
+            stop();
+            if (typeof onBarcode === 'function') onBarcode(raw, '');
+            return;
           }
         }
-      } catch (_) { /* a frame that fails to decode is normal */ }
-      if (running && gen === generation) timer = setTimeout(tick, 320);
+      } catch (err) {
+        status('error', err.message || 'Decoder unavailable. Use manual entry.');
+        return;
+      }
+      if (running && gen === generation) timer = setTimeout(tick, 650);
     };
     tick();
   }
@@ -149,13 +136,6 @@ export function createScanner({ video, mode = 'cover', onStatus, onBarcode, onCa
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
       let text = '';
-      if (mode !== 'upc' && 'TextDetector' in window) {
-        try {
-          const td = new window.TextDetector();
-          const blocks = await td.detect(canvas);
-          text = (blocks || []).map((b) => String(b.rawValue || '').trim()).filter(Boolean).join(' ');
-        } catch (_) { text = ''; }
-      }
       if (typeof onCapture === 'function') onCapture({ dataUrl, text, mode });
       return { dataUrl, text };
     } catch (err) {
@@ -202,33 +182,6 @@ export function fileToResizedDataUrl(file, maxSize = 640, quality = 0.82) {
     };
     reader.readAsDataURL(file);
   });
-}
-
-export async function lookupBarcodeOnline(code) {
-  const clean = String(code || '').replace(/[^0-9A-Za-z]/g, '');
-  if (clean.length < 8) return null;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 6000);
-  try {
-    const res = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(clean)}`, {
-      method: 'GET',
-      signal: controller.signal,
-      headers: { Accept: 'application/json' }
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const item = data && Array.isArray(data.items) ? data.items[0] : null;
-    if (!item || !item.title) return null;
-    return {
-      title: String(item.title).replace(/\s+/g, ' ').trim().slice(0, 120),
-      publisher: String(item.brand || '').trim(),
-      source: 'Issue One match'
-    };
-  } catch (_) {
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
 }
 
 export function bestTitleFromOcr(text) {

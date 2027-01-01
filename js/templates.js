@@ -1,6 +1,6 @@
-import { icon } from './icons.js?v=16';
-import { homeDashboard } from './home.js?v=16';
-import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=16';
+import { icon } from './icons.js?v=18';
+import { homeDashboard } from './home.js?v=18';
+import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=18';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
   activeRuns, archivedRuns, runsByLane, nextMainRun, nextPlannedSequenceItem, sideLaneRuns,
@@ -9,7 +9,7 @@ import {
   getShelfItem, countedIssues, childIssues, physicalRuns, shelfStatusOfRun, isPhysicalRun,
   linkedRuns, combinedGroupProgress, linkCandidates, progressEntities,
   nextReads, recommendationsForRun, isFinishedRun
-} from './data.js?v=16';
+} from './data.js?v=18';
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -17,7 +17,7 @@ export function esc(value) {
 
 const LOGO_SRC = LOGO;
 const BUCKET_ART = { characters: BUCKET_CHARACTERS, universes: BUCKET_UNIVERSES, storylines: BUCKET_STORYLINES };
-const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=16';
+const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=18';
 function logoMark(cls = 'empty-logo') {
   return `<span class="${cls}" aria-hidden="true"><img src="${LOGO_SRC}" alt=""></span>`;
 }
@@ -1238,6 +1238,7 @@ export function quickAddHTML(state, ui) {
             <label class="form-field"><span>Quantity</span><input name="quantity" type="number" inputmode="numeric" min="1" step="1" value="${esc(pre.quantity || 1)}"></label>
           </div>
           <p class="field-hint">Subscriber discount: ${esc(state.settings.store.discountPct)}% at ${esc(state.settings.store.name)}. Pickup total = unit price × quantity × ${(1 - state.settings.store.discountPct / 100).toFixed(2)}.</p>
+          <label class="form-field"><span>Creator / publisher</span><input name="creator" value="${esc(pre.creator || pre.publisher || '')}"></label>
           <label class="check-field"><input name="variantWatch" type="checkbox" ${pre.variantWatch ? 'checked' : ''}><span>Flag as a variant watch (cover variant)</span></label>
           <label class="check-field"><input name="remindFoc" type="checkbox" ${pre.remindFoc ? 'checked' : ''}><span>Remind me about FOC</span></label>
           <label class="form-field"><span>Note</span><textarea name="note" rows="2" placeholder="Pickup notes…">${esc(pre.note || '')}</textarea></label>
@@ -1361,9 +1362,10 @@ export function scanHTML(state, ui) {
         <button type="button" class="btn btn-ghost btn-sm" data-action="scan-capture" ${s.status === 'ready' ? '' : 'disabled'}>${icon('scan')} Capture</button>
         <label class="btn btn-ghost btn-sm file-btn">${icon('image')} Take photo<input type="file" accept="image/*" capture="environment" data-scan-photo></label>
       </div>
+      <div class="lookup-box"><label class="form-field"><span>Enter UPC or ISBN</span><input id="scan-upc" inputmode="numeric" placeholder="12, 13 or 17 digits"></label><button type="button" class="btn btn-ghost btn-sm" data-action="scan-lookup">Look up UPC</button></div>
       <div class="scan-tips">
-        <p><strong>${esc(modeLabel)} mode.</strong> ${s.mode === 'cover' ? 'Center the cover; if the browser can read on-device text we prefill the title and category, otherwise review the photo in Quick add.' : s.mode === 'spine' ? 'Center the spine; the captured photo is saved as a cover candidate for the physical shelf.' : 'Point at the UPC barcode. Live barcode detection works where the browser supports it; otherwise capture and the code is read from the photo if supported.'}</p>
-        <p class="field-hint">Cover → collection · UPC → pull list · Spine → physical shelf. Camera needs permission; photos stay on this device.</p>
+        <p><strong>${esc(modeLabel)} mode.</strong> ${s.mode === 'cover' ? 'Center the cover; if the browser can read on-device text we prefill the title and category, otherwise review the photo in Quick add.' : s.mode === 'spine' ? 'Center the spine; the captured photo is saved as a cover candidate for the physical shelf.' : 'Point at the UPC barcode and hold steady. Capture or choose a photo if needed, or enter the digits below.'}</p>
+        <p class="field-hint">Cover → collection · UPC → pull list · Spine → physical shelf. Camera needs permission; photos are processed on this device.</p>
       </div>
     </section>
   </div>`;

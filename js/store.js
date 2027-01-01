@@ -1,7 +1,7 @@
 import {
   SCHEMA_VERSION, createSeedState, normalizeState, mergeStates, createId,
   getRun, LANE_KEYS, CATEGORIES, inferCategory, sanitizeCoverUrl
-} from './data.js?v=16';
+} from './data.js?v=18';
 
 export const STORAGE_KEY = 'issue-one-tester:v1';
 

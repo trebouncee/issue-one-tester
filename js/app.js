@@ -1,11 +1,13 @@
-import * as D from './data.js?v=16';
-import * as T from './templates.js?v=16';
-import { Store } from './store.js?v=16';
-import { icon } from './icons.js?v=16';
-import { createDictation } from './voice.js?v=16';
-import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=16';
-import { applyRunAccent } from './theme.js?v=16';
-import { openAutoImport } from './auto-import.js?v=16';
+import {decodeBarcode, recognizeImage} from './decode.js?v=18';
+import {normalizeCode, parseCode} from './lookup.js?v=18';
+import * as D from './data.js?v=18';
+import * as T from './templates.js?v=18';
+import { Store } from './store.js?v=18';
+import { icon } from './icons.js?v=18';
+import { createDictation } from './voice.js?v=18';
+import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=18';
+import { applyRunAccent } from './theme.js?v=18';
+import { openAutoImport } from './auto-import.js?v=18';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats' };
@@ -126,7 +128,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=16', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=18', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
@@ -369,7 +371,7 @@ function openQuick(opts = {}) {
   ui.quick = {
     mode,
     prefill,
-    coverData: opts.coverData || '',
+    coverData: opts.coverData || prefill.cover || '',
     error: '',
     voiceStatus: opts.voiceStatus || ''
   };
@@ -473,124 +475,70 @@ function currentScanTargetMode() {
   return 'run';
 }
 
-function handleScanCapture(result, extraBarcode) {
+async function handleScanCapture(result, extraBarcode) {
   ui.scan.busy = false;
-  const dataUrl = result?.dataUrl || '';
-  const mode = result?.mode || ui.scan.mode;
-  if (extraBarcode) {
-    handleBarcodeCode(extraBarcode, dataUrl);
-    return;
-  }
-  let title = '';
-  if (mode === 'cover' || mode === 'spine') {
-    title = bestTitleFromOcr(result?.text || '');
-  }
-  const targetMode = mode === 'upc' ? 'pull' : mode === 'spine' ? 'shelf' : 'run';
-  const prefill = { title };
-  if (title) prefill.category = D.inferCategory(title + ' ' + (result?.text || ''));
-  stopScanner();
-  const voiceStatus = title
-    ? `Read from the photo: “${title}”. Check it before saving.`
-    : 'Photo captured — add the title to finish.';
-  openQuick({ mode: targetMode, prefill, coverData: dataUrl, voiceStatus });
+  if (extraBarcode) return handleBarcodeCode(extraBarcode, result?.dataUrl);
+  return processScanImage(result?.dataUrl, result?.mode || ui.scan.mode);
 }
 
 async function handleBarcodeCode(code, coverData) {
-  if (ui.scan.busy) return;
+  const raw = normalizeCode(code);
+  if (!raw || ui.scan.busy) return;
   ui.scan.busy = true;
-  const raw = String(code || '').trim();
+  stopScanner();
   const local = store.findCatalogMatch(raw);
   if (local) {
     ui.scan.busy = false;
-    stopScanner();
     ui.overlay = null;
     renderOverlay();
-    if (local.kind === 'run') {
-      openRunDrawer(local.item.id);
-      showToast(`Matched ${local.item.title} in your runs.`);
-    } else if (local.kind === 'pull') {
-      navigate('pull');
-      showToast(`Matched ${local.item.title} ${local.item.issueLabel} on your pull list.`);
-    } else {
-      navigate('shelf');
-      showToast(`Matched ${local.item.title} on your shelf.`);
-    }
+    if (local.kind === 'run') openRunDrawer(local.item.id);
+    else navigate(local.kind === 'pull' ? 'pull' : 'shelf');
+    showToast('Matched ' + local.item.title + ' in your collection.');
     return;
   }
-  ui.scan.status = 'ready';
-  ui.scan.message = `UPC ${raw} read. Looking for a catalog match…`;
+  ui.scan.message = 'UPC ' + raw + ' read — looking up…';
   updateScanDom();
   const online = await lookupBarcodeOnline(raw);
-  ui.scan.busy = false;
   if (ui.overlay?.type !== 'scan') return;
+  ui.scan.busy = false;
+  const prefill = online || parseCode(raw);
+  openQuick({mode:'pull', prefill, coverData:coverData || '',
+    voiceStatus:online ? 'Match found — check the details before adding.' : 'No catalog match. Barcode details are filled in. Add a title or retry lookup.'});
+}
+
+async function processScanImage(dataUrl, mode) {
+  if (!dataUrl || ui.scan.busy) return;
+  ui.scan.busy = true;
   stopScanner();
-  let title = '';
-  let publisher = '';
-  if (online) {
-    title = online.title;
-    publisher = online.publisher;
-  }
-  const prefill = { title, barcode: raw };
-  if (title || publisher) prefill.category = D.inferCategory(`${title} ${publisher}`);
-  const voiceStatus = online
-    ? `UPC match from ${online.source}: “${online.title}”. Check before saving.`
-    : `No catalog match for UPC ${raw}. Fill in the title to save it.`;
-  openQuick({ mode: 'pull', prefill, coverData: coverData || '', voiceStatus });
-  if (!online) {
-    ui.quick.prefill = { ...ui.quick.prefill, note: '' };
+  ui.scan.message = 'Decoding…'; updateScanDom();
+  try {
+    const img = new Image();
+    await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Could not read image.'));img.src=dataUrl;});
+    let code = '';
+    try { code = await decodeBarcode(img); } catch { /* OCR remains available */ }
+    if (ui.overlay?.type !== 'scan') return;
+    ui.scan.busy = false;
+    if (code) return handleBarcodeCode(code, dataUrl);
+    if (mode === 'upc') {
+      ui.scan.status='error';ui.scan.message='No barcode found. Try another photo or enter the UPC below.';updateScanDom();return;
+    }
+    ui.scan.message='Reading text…';updateScanDom();
+    let text='';
+    try {text=await recognizeImage(img);} catch { /* show review with retry available */ }
+    if (ui.overlay?.type !== 'scan') return;
+    const title=bestTitleFromOcr(text);
+    openQuick({mode:mode==='spine'?'shelf':'run',prefill:{title,category:D.inferCategory(title)},coverData:dataUrl,
+      voiceStatus:title?'Text read — check before adding.':'No text found. Enter a title or retry with a clearer photo.'});
+  } catch (err) {
+    ui.scan.busy=false;ui.scan.status='error';ui.scan.message=err.message || 'Could not read photo.';updateScanDom();
   }
 }
 
 async function handleScanPhotoFile(file) {
-  if (!file) return;
-  try {
-    const dataUrl = await fileToResizedDataUrl(file, 960, 0.82);
-    if (ui.overlay?.type !== 'scan') return;
-    const img = new Image();
-    await new Promise((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error('Could not decode that photo on this device.'));
-      img.src = dataUrl;
-    });
-    let code = '';
-    if ('BarcodeDetector' in window) {
-      try {
-        const supported = typeof window.BarcodeDetector.getSupportedFormats === 'function'
-          ? (await window.BarcodeDetector.getSupportedFormats()).filter((f) => ['upc_a', 'upc_e', 'ean_13', 'ean_8'].includes(f))
-          : [];
-        const detector = supported.length ? new window.BarcodeDetector({ formats: supported }) : new window.BarcodeDetector();
-        const codes = await detector.detect(img);
-        if (codes && codes.length) code = String(codes[0].rawValue || '');
-      } catch (_) { code = ''; }
-    }
-    if (ui.scan.mode === 'upc' && code) {
-      handleBarcodeCode(code, dataUrl);
-      return;
-    }
-    let title = '';
-    if (ui.scan.mode !== 'upc' && 'TextDetector' in window) {
-      try {
-        const td = new window.TextDetector();
-        const blocks = await td.detect(img);
-        const text = (blocks || []).map((b) => String(b.rawValue || '').trim()).filter(Boolean).join(' ');
-        title = bestTitleFromOcr(text);
-      } catch (_) { title = ''; }
-    }
-    stopScanner();
-    const targetMode = currentScanTargetMode();
-    const prefill = { title };
-    if (title) prefill.category = D.inferCategory(title);
-    const voiceStatus = ui.scan.mode === 'upc'
-      ? 'No barcode was readable from that photo — add the title to review it.'
-      : title
-        ? `Read from the photo: “${title}”. Check it before saving.`
-        : 'Photo captured — add the title to finish.';
-    openQuick({ mode: targetMode, prefill, coverData: dataUrl, voiceStatus });
-  } catch (err) {
-    ui.scan.status = 'error';
-    ui.scan.message = err?.message || 'Could not read that photo.';
-    updateScanDom();
-  }
+  if (!file || ui.scan.busy) return;
+  ui.scan.message='Preparing photo…';updateScanDom();
+  try {await processScanImage(await fileToResizedDataUrl(file, 1800, 0.95), ui.scan.mode);}
+  catch(err){ui.scan.status='error';ui.scan.message=err.message;updateScanDom();}
 }
 
 // ---------- Dictation ----------
@@ -1022,7 +970,12 @@ async function handleClick(event) {
       const hit = await (/^\d{8,}$/.test(q.replace(/[^0-9]/g,'')) ? lookupBarcodeOnline(q) : lookupTitleOnline(q)).catch(()=>null);
       if (!hit) { if (status) status.textContent = 'No match found — check the title/UPC, then confirm manually.'; break; }
       if (input && hit.title) input.value = hit.title;
-      const creator = document.querySelector('input[name="creator"]'); if (creator && hit.creator) creator.value = hit.creator;
+      for (const key of ['issueLabel','variant','releaseDate','note']) {
+        const field=document.querySelector('.quick-form [name="'+key+'"]');
+        if(field && hit[key]) field.value=hit[key];
+      }
+
+      const creator = document.querySelector('input[name="creator"]'); if (creator && (hit.creator || hit.publisher)) creator.value = hit.creator || hit.publisher;
       if (hit.cover) { ui.quick = ui.quick || {}; ui.quick.coverData = hit.cover; const prev=document.querySelector('#quick-cover-preview'); if(prev){ const box=prev.querySelector('.cover-box'); if(box){ box.classList.remove('is-broken'); let img=box.querySelector('img.cover-img'); if(!img){ img=document.createElement('img'); img.className='cover-img'; img.alt='Selected cover preview'; box.prepend(img); } img.src=hit.cover; } const hint=prev.querySelector('.field-hint'); if(hint) hint.textContent='Cover found — check it, then tap Add to confirm.'; } }
       if (status) status.textContent = `Match found: “${hit.title}”. Check it, then tap Add to confirm.`;
       break;
@@ -1030,8 +983,7 @@ async function handleClick(event) {
     case 'open-auto-import': {
       openAutoImport((items) => {
         for (const item of items) {
-          const data = { title: item.title, creator: item.author, cover: item.cover, barcode: item.upc,
-            note: [item.author, item.volume].filter(Boolean).join(' · ') };
+          const data = { title: item.title, creator: item.author, cover: item.cover, barcode: item.upc, issueLabel:item.issueLabel, variant:item.variant, releaseDate:item.releaseDate, amount:item.amount, quantity:item.quantity, note: [item.publisher,item.releaseDate,item.author,item.volume].filter(Boolean).join(' · ') };
           if (item.dest === 'TBR') store.addShelf(data);
           else if (item.dest === 'Pull') store.addPull(data);
           else store.addRun(data);
@@ -1092,6 +1044,11 @@ async function handleClick(event) {
     }
     case 'scan-start': startScanCamera(); return;
     case 'scan-capture': captureScan(); return;
+    case 'scan-lookup': {
+      const code=normalizeCode(document.querySelector('#scan-upc')?.value);
+      if (!code) {ui.scan.message='Enter 12, 13, or 17 barcode digits.';updateScanDom();return;}
+      handleBarcodeCode(code, null); return;
+    }
     case 'unlink-run': {
       if (store.unlinkRun(runId)) {
         showToast('Unlinked editions.', 'Undo', () => { store.undo(); showToast('Undone.'); });
