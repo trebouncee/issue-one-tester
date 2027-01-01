@@ -1,5 +1,5 @@
-import {lookupCoverTitle} from './cover-catalog.js?v=32';
-import {titleSimilarity} from './title-match.js?v=32';
+import {lookupCoverTitle} from './cover-catalog.js?v=33';
+import {titleSimilarity} from './title-match.js?v=33';
 // Barcode interpretation and public catalog lookup.
 const publishers = [
   ['759606','Marvel'], ['761941','DC'], ['709853','Image'],

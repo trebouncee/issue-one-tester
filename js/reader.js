@@ -2,7 +2,7 @@
 // CBZ (ZIP of page images), PDF (browser viewer), EPUB (spine chapters).
 // No uploads to a server, no DRM circumvention: encrypted/DRM files are refused.
 
-import { bookKeyOf, PENDING_PROGRESS_KEY } from './backup.js?v=32';
+import { bookKeyOf, PENDING_PROGRESS_KEY } from './backup.js?v=33';
 const DB_NAME = 'issue-one-reader-v1';
 const STORE = 'books';
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;

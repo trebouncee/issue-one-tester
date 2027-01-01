@@ -1,17 +1,17 @@
-import {decodeBarcode, recognizeImage} from './decode.js?v=32';
-import {normalizeCode, parseCode} from './lookup.js?v=32';
-import * as D from './data.js?v=32';
-import * as T from './templates.js?v=32';
-import { mountReader, wireLibbyLinks, listBooks, applyReaderProgress } from './reader.js?v=32';
-import { Store } from './store.js?v=32';
-import { icon } from './icons.js?v=32';
-import { createDictation } from './voice.js?v=32';
-import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=32';
-import { applyRunAccent } from './theme.js?v=32';
-import { openAutoImport } from './auto-import.js?v=32';
-import { addPanels, updatePanel, removePanel, restorePanel, loadPanels, savePanels } from './panels.js?v=32';
-import { buildEnvelope, parseEnvelope, mergePanels, mergeReaderProgress, collectReaderProgress, savePendingProgress, LAST_BACKUP_KEY } from './backup.js?v=32';
-import { SEEDED_PANELS } from './panel-art.js?v=32';
+import {decodeBarcode, recognizeImage} from './decode.js?v=33';
+import {normalizeCode, parseCode} from './lookup.js?v=33';
+import * as D from './data.js?v=33';
+import * as T from './templates.js?v=33';
+import { mountReader, wireLibbyLinks, listBooks, applyReaderProgress } from './reader.js?v=33';
+import { Store } from './store.js?v=33';
+import { icon } from './icons.js?v=33';
+import { createDictation } from './voice.js?v=33';
+import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=33';
+import { applyRunAccent } from './theme.js?v=33';
+import { openAutoImport } from './auto-import.js?v=33';
+import { addPanels, updatePanel, removePanel, restorePanel, loadPanels, savePanels } from './panels.js?v=33';
+import { buildEnvelope, parseEnvelope, mergePanels, mergeReaderProgress, collectReaderProgress, savePendingProgress, LAST_BACKUP_KEY } from './backup.js?v=33';
+import { SEEDED_PANELS } from './panel-art.js?v=33';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats', 'reader'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats', reader: 'Reader' };
@@ -167,7 +167,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=32', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=33', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });

@@ -1,4 +1,4 @@
-import {titleSimilarity} from './title-match.js?v=32';
+import {titleSimilarity} from './title-match.js?v=33';
 
 const boiler=/\b(?:marvel comics|dc comics|image comics|all in|webtoon|rated|parental advisory|direct edition|barcode|variant cover|have the magic touch)\b|^\s*(?:marvel|dc|image|\$\s*\d|\d+[\s\d-]*$)/i;
 const credit=/^(?:by\s+|(?:written|art|letters|colors|cover|writer|artist)\s*(?:by|:)\s*)/i;

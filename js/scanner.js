@@ -1,5 +1,5 @@
-import {decodeBarcode, recognizeImage} from './decode.js?v=32';
-export {lookupBarcodeOnline} from './lookup.js?v=32';
+import {decodeBarcode, recognizeImage} from './decode.js?v=33';
+export {lookupBarcodeOnline} from './lookup.js?v=33';
 // Real camera + barcode/text detection. Every unsupported path falls back to a photo or typed review.
 export function cameraSupported() {
   return typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);

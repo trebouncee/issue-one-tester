@@ -1,14 +1,14 @@
 // Network-first offline shell for the blank tester.
-const CACHE = 'issue-one-tester-v32';
+const CACHE = 'issue-one-tester-v33';
 const SHELL = [
-  './', './index.html', './stitch-v32.css?v=32', './design-tokens.css?v=32', './styles.css?v=32',
-  './manifest.webmanifest?v=32', './assets/app-icon-full-bleed.jpg', './assets/issue-logo.png?v=32',
-  './assets/bg-archival-halftone-dark.svg?v=32', './assets/banner-archival-panels.svg?v=32',
-  './assets/tab-bar-5-icons-ivory.svg', './assets/icon-bell-vermilion-dot.svg?v=32',
-  './js/assets-data.js?v=32', './js/cover-catalog.js?v=32', './js/title-match.js?v=32',
-  './js/app.js?v=32',  './js/icons.js?v=32',
-  './js/scanner.js?v=32', './js/decode.js?v=32', './js/receipt.js?v=32', './js/lookup.js?v=32', './js/store.js?v=32', './js/templates.js?v=32',
-  './js/home.js?v=32', './js/panel-art.js?v=32', './js/hero-art.js?v=32', './js/cover-art.js?v=32', './js/reader.js?v=32', './js/panels.js?v=32', './js/backup.js?v=32', './js/data.js?v=32', './js/theme.js?v=32', './js/voice.js?v=32', './js/auto-import.js?v=32'
+  './', './index.html', './stitch-v33.css?v=33', './design-tokens.css?v=33', './styles.css?v=33',
+  './manifest.webmanifest?v=33', './assets/app-icon-full-bleed.jpg', './assets/issue-logo.png?v=33',
+  './assets/bg-archival-halftone-dark.svg?v=33', './assets/banner-archival-panels.svg?v=33',
+  './assets/tab-bar-5-icons-ivory.svg', './assets/icon-bell-vermilion-dot.svg?v=33',
+  './js/assets-data.js?v=33', './js/cover-catalog.js?v=33', './js/title-match.js?v=33',
+  './js/app.js?v=33',  './js/icons.js?v=33',
+  './js/scanner.js?v=33', './js/decode.js?v=33', './js/receipt.js?v=33', './js/lookup.js?v=33', './js/store.js?v=33', './js/templates.js?v=33',
+  './js/home.js?v=33', './js/panel-art.js?v=33', './js/hero-art.js?v=33', './js/cover-art.js?v=33', './js/reader.js?v=33', './js/panels.js?v=33', './js/backup.js?v=33', './js/data.js?v=33', './js/theme.js?v=33', './js/voice.js?v=33', './js/auto-import.js?v=33'
 ];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => Promise.all(SHELL.map(url => cache.add(url).catch(() => undefined)))).then(() => self.skipWaiting()));

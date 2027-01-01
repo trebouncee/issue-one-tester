@@ -1,8 +1,8 @@
-import { icon } from './icons.js?v=32';
-import { homeDashboard } from './home.js?v=32';
-import { resolveCover } from './cover-art.js?v=32';
-import { readerViewHTML, readLinksHTML } from './reader.js?v=32';
-import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=32';
+import { icon } from './icons.js?v=33';
+import { homeDashboard } from './home.js?v=33';
+import { resolveCover } from './cover-art.js?v=33';
+import { readerViewHTML, readLinksHTML } from './reader.js?v=33';
+import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=33';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
   activeRuns, archivedRuns, runsByLane, nextMainRun, nextPlannedSequenceItem, sideLaneRuns,
@@ -11,7 +11,7 @@ import {
   getShelfItem, countedIssues, childIssues, physicalRuns, shelfStatusOfRun, isPhysicalRun,
   linkedRuns, combinedGroupProgress, linkCandidates, progressEntities,
   nextReads, recommendationsForRun, isFinishedRun
-} from './data.js?v=32';
+} from './data.js?v=33';
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -19,7 +19,7 @@ export function esc(value) {
 
 const LOGO_SRC = LOGO;
 const BUCKET_ART = { characters: BUCKET_CHARACTERS, universes: BUCKET_UNIVERSES, storylines: BUCKET_STORYLINES };
-const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=32';
+const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=33';
 function logoMark(cls = 'empty-logo') {
   return `<span class="${cls}" aria-hidden="true"><img src="${LOGO_SRC}" alt=""></span>`;
 }
