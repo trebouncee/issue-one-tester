@@ -1,5 +1,6 @@
 import { icon } from './icons.js?v=22';
-import { homeDashboard } from './home.js?v=27.1';
+import { homeDashboard } from './home.js?v=29';
+import { resolveCover } from './cover-art.js?v=29';
 import { readerViewHTML, readLinksHTML } from './reader.js?v=25';
 import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=22';
 import {
@@ -38,7 +39,7 @@ export function starsDisplay(value) {
 }
 
 export function coverBox(src, title, className = '', opts = {}) {
-  const clean = sanitizeCoverUrl(src);
+  const clean = sanitizeCoverUrl(resolveCover(src, opts.coverKey));
   const broken = clean ? '' : 'is-broken';
   const initial = String(title || '?').trim().charAt(0).toUpperCase() || '?';
   const ribbon = opts.ribbon ? `<span class="cover-ribbon">${esc(opts.ribbon)}</span>` : '';

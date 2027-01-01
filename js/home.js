@@ -2,6 +2,7 @@ import * as D from './data.js?v=22';
 import { icon } from './icons.js?v=22';
 import { loadPanels } from './panels.js?v=26';
 import { HERO_FALLBACK_ART } from './hero-art.js?v=27.1';
+import { resolveCover } from './cover-art.js?v=29';
 
 // E Clean Home (v27 D Triptych Panels hero): dynamic comic strips + E Catalog/Library +
 // one Favorite Panels slideshow. No rail, no feed clutter,
@@ -30,18 +31,32 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
   const stats = '<div class="home-stats">' + [['runs', runs.length, 'Library'], ['pull', pulls.length, 'Pull'], ['shelf', tbrCount, 'In TBR']]
     .map(([route, count, label]) => '<a href="#' + route + '"><strong>' + count + '</strong><span>' + label + '</span></a>').join('') + '</div>';
 
-  // ---- D Triptych Panels hero (v27) ----
+  // ---- D Triptych Panels hero (v29 real covers/panels) ----
+  // Slot order: 1 next issue/run cover, 2 latest-read cover,
+  // 3 uploaded favorite panel, else another real run/pull/TBR cover.
+  // Dynamic fallback art only fills slots with no real art available.
+  const userPanels = loadPanels();
+  const heroPanel = userPanels[0] ? { cover: userPanels[0].image, title: userPanels[0].caption || 'Favorite panel' } : null;
   const heroFallbackArt = HERO_FALLBACK_ART;
+  const heroEntry = (entry) => {
+    if (!entry) return null;
+    const raw = typeof entry === 'object' ? (entry.image || entry.cover) : entry;
+    const src = resolveCover(raw, entry && entry.coverKey);
+    if (!src || !/^(data:image\/|https?:\/\/|\.\/|\/)/.test(src)) return null;
+    // Unresolved local asset paths would 404 on GitHub Pages; treat as no art.
+    if (/^\.?\/?assets\//.test(src)) return null;
+    return { src, title: (entry && entry.title) || 'Comic art' };
+  };
   const heroArtHtml = (preferred = []) => {
+    const slots = preferred.map(heroEntry);
+    const seen = new Set(slots.filter(Boolean).map(x => x.src));
     const pool = [];
-    const seen = new Set();
-    for (const entry of [...preferred, ...runs, ...pulls, ...shelfItems]) {
-      const src = entry && typeof entry === 'object' ? entry.cover : entry;
-      const title = entry && typeof entry === 'object' ? entry.title : 'Comic art';
-      if (!src || seen.has(src) || !/^(data:image\/|https?:\/\/|\.\/|\/)/.test(src)) continue;
-      seen.add(src); pool.push({ src, title: title || 'Comic art' });
+    for (const entry of [...runs, ...pulls, ...shelfItems]) {
+      const item = heroEntry(entry);
+      if (!item || seen.has(item.src)) continue;
+      seen.add(item.src); pool.push(item);
     }
-    const strips = [0, 1, 2].map(i => pool[i] || { src: heroFallbackArt[i], title: 'Dynamic comic panel art' });
+    const strips = [0, 1, 2].map(i => slots[i] || pool.shift() || { src: heroFallbackArt[i], title: 'Dynamic comic panel art' });
     return '<div class="ec-hero-art" aria-hidden="true">'
       + strips.map(strip => coverBox(strip.src, strip.title, 'ec-hero-strip')).join('')
       + '</div><div class="ec-hero-scrim" aria-hidden="true"></div>';
@@ -54,7 +69,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
         esc((latest.issue ? D.issueLabel(latest.issue) + ' · ' : '') + (D.runProgress(latest.run).total ? D.runProgress(latest.run).done + '/' + D.runProgress(latest.run).total + ' done' : 'Finished')) + '</small></div>'
       : '<div class="ec-hero-latest"><span>Latest read</span><strong>Nothing finished yet</strong><small>' + p.done + '/' + (p.total || '—') + ' done</small></div>';
     hero = '<article class="ec-hero ec-hero-triptych" data-hero-stage data-run-id="' + esc(next.id) + '" data-issue-id="' + esc(issue.id) + '" tabindex="0" aria-label="Next issue. Swipe or double-click to mark read.">'
-      + heroArtHtml([next, latest && latest.run])
+      + heroArtHtml([next, latest && latest.run, heroPanel])
       + '<div class="ec-hero-content"><p class="ec-hero-kicker">' + esc(D.issueLabel(issue)) + ' · NEXT ISSUE</p>'
       + '<div class="ec-hero-bottom"><h1 id="home-title" class="ec-hero-title">' + esc(next.title) + '</h1>'
       + (next.creator ? '<p class="ec-hero-creator">' + esc(next.creator) + '</p>' : '')
@@ -64,14 +79,14 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
       + '</div></div></article>';
   } else if (fallback) {
     hero = '<a class="ec-hero ec-hero-triptych ec-hero-link" href="#' + fallback.route + '">'
-      + heroArtHtml([fallback])
+      + heroArtHtml([fallback, latest && latest.run, heroPanel])
       + '<div class="ec-hero-content"><p class="ec-hero-kicker">NEXT ISSUE</p>'
       + '<div class="ec-hero-bottom"><h1 id="home-title" class="ec-hero-title">' + esc(fallback.title) + '</h1>'
       + '<div class="ec-hero-latest"><span>Up next</span><strong>Open ' + (fallback.route === 'shelf' ? 'TBR' : 'Pull') + '</strong></div>'
       + '<div class="ec-hero-actions"><span class="ec-continue">Continue ›</span></div></div></div></a>';
   } else {
     hero = '<article class="ec-hero ec-hero-triptych ec-hero-empty">'
-      + heroArtHtml([])
+      + heroArtHtml([null, null, heroPanel])
       + '<div class="ec-hero-content"><p class="ec-hero-kicker">NEXT ISSUE</p>'
       + '<div class="ec-hero-bottom"><h1 id="home-title" class="ec-hero-title">Your next issue will live here</h1>'
       + '<p class="ec-hero-creator">Add a comic and Issue One surfaces what to read next.</p>'
@@ -104,7 +119,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
     const p = D.runProgress(run);
     const isRead = run.lane === 'finished' || (p.total > 0 && p.done >= p.total);
     items.push({
-      kind: 'run', id: run.id, title: run.title, cover: run.cover, creator: run.creator || '',
+      kind: 'run', id: run.id, title: run.title, cover: run.cover, coverKey: run.coverKey, creator: run.creator || '',
       category: run.category || '', tags: (run.tags || []).join(' '), note: run.note || '',
       label: (D.getNextIssue(run) ? D.issueLabel(D.getNextIssue(run)) : (isRead ? 'READ' : 'VOL. 1')),
       badge: isRead ? 'READ' : (D.isPhysicalRun(run) ? 'OWNED' : 'OWNED'),
@@ -112,12 +127,12 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
     });
   }
   for (const pull of pulls) items.push({
-    kind: 'pull', id: pull.id, title: pull.title, cover: pull.cover, creator: pull.creator || '',
+    kind: 'pull', id: pull.id, title: pull.title, cover: pull.cover, coverKey: pull.coverKey, creator: pull.creator || '',
     category: pull.category || '', tags: '', note: pull.note || '',
     label: pull.issueLabel || 'PULL', badge: 'PULL', filter: 'pull', percent: 0
   });
   for (const item of shelfItems) items.push({
-    kind: 'shelf', id: item.id, title: item.title, cover: item.cover, creator: item.creator || '',
+    kind: 'shelf', id: item.id, title: item.title, cover: item.cover, coverKey: item.coverKey, creator: item.creator || '',
     category: item.category || '', tags: '', note: item.note || '',
     label: item.issueLabel || 'TBR', badge: 'TBR', filter: 'tbr', percent: 0
   });
@@ -134,7 +149,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
     '<button type="button" class="ec-chip' + (cat[group] === value ? ' is-active' : '') + '" data-action="catalog-' + group + '" data-value="' + value + '" aria-pressed="' + (cat[group] === value) + '">' + label + '</button>';
   const grid = shown.length
     ? '<div class="ec-grid">' + shown.slice(0, 24).map(it => {
-        const inner = '<span class="ec-cover-wrap">' + coverBox(it.cover, it.title, 'ec-cover')
+        const inner = '<span class="ec-cover-wrap">' + coverBox(it.cover, it.title, 'ec-cover', { coverKey: it.coverKey })
           + '<span class="ec-cover-label">' + esc(it.label) + '</span><span class="ec-badge ec-badge-' + it.badge.toLowerCase() + '">' + it.badge + '</span></span>'
           + '<span class="ec-item-title">' + esc(it.title) + '</span>'
           + '<span class="ec-progress"><i style="width:' + Math.max(0, Math.min(100, it.percent || 0)) + '%"></i></span>';
@@ -154,7 +169,6 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
     + grid + '</section>';
 
   // ---- Favorite Panels slideshow (user uploads first) ----
-  const userPanels = loadPanels();
   const art = [...runs, ...pulls, ...shelfItems].filter(x => x.cover).slice(0, 9);
   const slides = userPanels.length
     ? userPanels.map(panel => ({ panel, caption: panel.caption || 'Favorite panel', source: panel.tag || 'Your panel · saved on this device' }))
