@@ -1257,3 +1257,8 @@ body.reader-open { overflow: hidden; }
 .ec-hero-actions .ec-continue{padding:15px 34px;font-size:17px;box-shadow:0 8px 28px rgba(245,43,50,.35)}
 .ec-hero-actions .ec-mark-read{padding:14px 28px;background:rgba(0,0,0,.42);border-color:rgba(255,255,255,.72);backdrop-filter:blur(6px);font-size:16px}
 @media(max-width:560px){.ec-hero-triptych{min-height:600px}.ec-hero-content{padding:22px}.ec-hero-triptych .ec-hero-title{font-size:clamp(34px,10vw,48px)}.ec-hero-actions .ec-continue{padding:14px 30px}.ec-hero-actions .ec-mark-read{padding:13px 24px}}
+
+/* v30 hero panel rotation crossfade */
+.ec-hero-art .cover-img{transition:opacity .45s ease}
+.ec-hero-art.is-fading .cover-img{opacity:0}
+@media (prefers-reduced-motion: reduce){.ec-hero-art .cover-img{transition:none}}

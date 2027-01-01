@@ -1,7 +1,7 @@
 import {decodeBarcode, recognizeImage} from './decode.js?v=22';
 import {normalizeCode, parseCode} from './lookup.js?v=22';
 import * as D from './data.js?v=22';
-import * as T from './templates.js?v=29';
+import * as T from './templates.js?v=30';
 import { mountReader, wireLibbyLinks } from './reader.js?v=26';
 import { Store } from './store.js?v=22';
 import { icon } from './icons.js?v=22';
@@ -9,7 +9,8 @@ import { createDictation } from './voice.js?v=22';
 import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=22';
 import { applyRunAccent } from './theme.js?v=22';
 import { openAutoImport } from './auto-import.js?v=22';
-import { addPanels, updatePanel, removePanel, restorePanel } from './panels.js?v=26';
+import { addPanels, updatePanel, removePanel, restorePanel, loadPanels } from './panels.js?v=26';
+import { SEEDED_PANELS } from './panel-art.js?v=30';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats', 'reader'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats', reader: 'Reader' };
@@ -55,6 +56,38 @@ let longPressTimer = null;
 let suppressClickUntil = 0;
 let lastTouchTap = { time: 0, stage: null };
 let pendingHeroStage = null;
+let heroRotateTimer = null;
+let heroRotateIndex = 0;
+const HERO_ROTATE_MS = 5 * 60 * 1000;
+function heroPanelPool() {
+  const user = loadPanels();
+  const seeded = (SEEDED_PANELS || []).filter(x => x && x.image && !user.some(u => u.id === x.id));
+  return [...user, ...seeded].map(x => x.image).filter(Boolean);
+}
+function setupHeroRotation() {
+  if (heroRotateTimer) { clearInterval(heroRotateTimer); heroRotateTimer = null; }
+  const art = document.querySelector('[data-hero-rotate]');
+  if (!art) return;
+  const pool = heroPanelPool();
+  if (!pool.length) return;
+  const interval = Number(window.__ISSUE_ONE_HERO_ROTATE_MS) || HERO_ROTATE_MS;
+  // Preload next trio so the fade never flashes empty.
+  const preload = (start) => { for (let i = 0; i < 3; i++) { const im = new Image(); im.src = pool[(start + i) % pool.length]; } };
+  preload(heroRotateIndex + 3);
+  heroRotateTimer = setInterval(() => {
+    if (document.hidden) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const strips = art.querySelectorAll('.ec-hero-strip .cover-img');
+    if (!strips.length) return;
+    heroRotateIndex = (heroRotateIndex + 3) % pool.length;
+    art.classList.add('is-fading');
+    setTimeout(() => {
+      strips.forEach((img, i) => { img.src = pool[(heroRotateIndex + i) % pool.length]; });
+      art.classList.remove('is-fading');
+      preload(heroRotateIndex + 3);
+    }, 450);
+  }, interval);
+}
 
 function routeFromHash() {
   const h = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
@@ -196,6 +229,7 @@ function render() {
   fabEl.innerHTML = T.fabClusterHTML();
   selectionRootEl.innerHTML = T.selectionBarHTML(state, ui);
   viewEl.innerHTML = T.viewHTML(state, ui);
+  setupHeroRotation();
   if (ui.route === 'reader') mountReader(document.getElementById('reader-root'), showToast);
   document.title = `${ROUTE_TITLES[ui.route] || 'Home'} · Issue One`;
   if (mainEl) {

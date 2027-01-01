@@ -3,6 +3,7 @@ import { icon } from './icons.js?v=22';
 import { loadPanels } from './panels.js?v=26';
 import { HERO_FALLBACK_ART } from './hero-art.js?v=27.1';
 import { resolveCover } from './cover-art.js?v=29';
+import { SEEDED_PANELS } from './panel-art.js?v=30';
 
 // E Clean Home (v27 D Triptych Panels hero): dynamic comic strips + E Catalog/Library +
 // one Favorite Panels slideshow. No rail, no feed clutter,
@@ -36,7 +37,9 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
   // 3 uploaded favorite panel, else another real run/pull/TBR cover.
   // Dynamic fallback art only fills slots with no real art available.
   const userPanels = loadPanels();
-  const heroPanel = userPanels[0] ? { cover: userPanels[0].image, title: userPanels[0].caption || 'Favorite panel' } : null;
+  const seededPanels = (SEEDED_PANELS || []).filter(x => x && x.image);
+  const allPanels = [...userPanels, ...seededPanels.filter(x => !userPanels.some(u => u.id === x.id))];
+  const heroPanel = allPanels[0] ? { cover: allPanels[0].image, title: allPanels[0].caption || 'Favorite panel' } : null;
   const heroFallbackArt = HERO_FALLBACK_ART;
   const heroEntry = (entry) => {
     if (!entry) return null;
@@ -57,7 +60,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
       seen.add(item.src); pool.push(item);
     }
     const strips = [0, 1, 2].map(i => slots[i] || pool.shift() || { src: heroFallbackArt[i], title: 'Dynamic comic panel art' });
-    return '<div class="ec-hero-art" aria-hidden="true">'
+    return '<div class="ec-hero-art" data-hero-rotate aria-hidden="true">'
       + strips.map(strip => coverBox(strip.src, strip.title, 'ec-hero-strip')).join('')
       + '</div><div class="ec-hero-scrim" aria-hidden="true"></div>';
   };
@@ -170,8 +173,8 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
 
   // ---- Favorite Panels slideshow (user uploads first) ----
   const art = [...runs, ...pulls, ...shelfItems].filter(x => x.cover).slice(0, 9);
-  const slides = userPanels.length
-    ? userPanels.map(panel => ({ panel, caption: panel.caption || 'Favorite panel', source: panel.tag || 'Your panel · saved on this device' }))
+  const slides = allPanels.length
+    ? allPanels.map(panel => ({ panel, caption: panel.caption || 'Favorite panel', source: panel.tag || (seededPanels.some(x => x.id === panel.id) ? 'Panel Vault · your saved panel' : 'Your panel · saved on this device') }))
     : art.length
     ? [0, 1, 2].map(i => {
         const trio = [art[(i * 3) % art.length], art[(i * 3 + 1) % art.length], art[(i * 3 + 2) % art.length]];
@@ -190,7 +193,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
     ? '<div class="ec-triptych">' + slide.trio.map(x => coverBox(x.cover, x.title, 'ec-panel-art')).join('') + '</div>'
     : '<div class="ec-triptych ec-triptych-empty ' + (slide.tone || '') + '" aria-hidden="true"><span></span><span></span><span></span></div>';
   const panels = '<section class="ec-panels" aria-label="Favorite Panels">'
-    + '<div class="ec-section-head"><h2>Favorite Panels</h2><button type="button" class="ec-open-panels" data-action="panel-open">' + (userPanels.length ? 'Manage panels ›' : 'Add panels ›') + '</button></div>'
+    + '<div class="ec-section-head"><h2>Favorite Panels</h2><button type="button" class="ec-open-panels" data-action="panel-open">' + (allPanels.length ? 'Manage panels ›' : 'Add panels ›') + '</button></div>'
     + '<div class="ec-slideshow">'
     + '<button type="button" class="ec-slide-main" data-action="panel-open" aria-label="Open panel space">' + triptych
     + '<span class="ec-panel-tag">' + esc(slide.panel && slide.panel.tag ? slide.panel.tag.toUpperCase() : 'FAVORITE PANEL') + '</span>'
@@ -199,7 +202,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
     + '<button type="button" class="ec-arrow ec-arrow-next" data-action="panel-next" aria-label="Next panel">›</button>'
     + '<div class="ec-dots">' + slides.map((_, i) =>
         '<button type="button" class="ec-dot' + (i === idx ? ' is-active' : '') + '" data-action="panel-dot" data-value="' + i + '" aria-label="Panel ' + (i + 1) + '"></button>').join('') + '</div>'
-    + '</div><p class="ec-panels-note">' + (userPanels.length ? userPanels.length + ' panel' + (userPanels.length === 1 ? '' : 's') + ' saved on this device' : 'Slideshow on Home · tap to upload your panels') + '</p></section>';
+    + '</div><p class="ec-panels-note">' + (allPanels.length ? allPanels.length + ' panel' + (allPanels.length === 1 ? '' : 's') + (seededPanels.length ? ' in rotation · hero fades to a new trio every 5 minutes' : ' saved on this device · hero rotates your panels every 5 minutes') : 'Slideshow on Home · tap to upload your panels') + '</p></section>';
 
   const panelList = userPanels.length
     ? '<div class="ec-panel-list">' + userPanels.map(panel =>
@@ -212,7 +215,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
   const placeholder = ui.panelOpen
     ? '<div class="ec-panel-sheet" role="dialog" aria-modal="true" aria-label="Panel space">'
       + '<div class="ec-panel-sheet-card ec-panel-space"><p class="home-kicker">Favorite Panels</p><h2>Your panel space</h2>'
-      + '<p>Upload panel images you saved. They stay on this device and join the Home slideshow.</p>'
+      + '<p>Upload panel images you saved. They stay on this device and join the Home slideshow and hero rotation.</p>' + (seededPanels.length ? '<p>' + seededPanels.length + ' Panel Vault panels are seeded in your personal copy and rotate through the hero every 5 minutes.</p>' : '') + ''
       + '<div class="ec-panel-upload"><label>Caption for new panels<input id="panel-new-caption" maxlength="140" placeholder="Caption (optional)"></label>'
       + '<label>Tag<input id="panel-new-tag" maxlength="40" placeholder="Tag (optional)"></label>'
       + '<label class="home-primary ec-panel-file">Upload panels<input type="file" accept="image/*" multiple data-panel-input hidden></label></div>'

@@ -1,5 +1,5 @@
 import { icon } from './icons.js?v=22';
-import { homeDashboard } from './home.js?v=29';
+import { homeDashboard } from './home.js?v=30';
 import { resolveCover } from './cover-art.js?v=29';
 import { readerViewHTML, readLinksHTML } from './reader.js?v=25';
 import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=22';
