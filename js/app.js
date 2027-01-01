@@ -1,18 +1,18 @@
-import {collectMissingCovers, searchCoverForItem} from './cover-search.js?v=34';
-import {decodeBarcode, recognizeImage} from './decode.js?v=34';
-import {normalizeCode, parseCode} from './lookup.js?v=34';
-import * as D from './data.js?v=34';
-import * as T from './templates.js?v=34';
-import { mountReader, wireLibbyLinks, listBooks, applyReaderProgress } from './reader.js?v=34';
-import { Store } from './store.js?v=34';
-import { icon } from './icons.js?v=34';
-import { createDictation } from './voice.js?v=34';
-import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=34';
-import { applyRunAccent } from './theme.js?v=34';
-import { openAutoImport } from './auto-import.js?v=34';
-import { addPanels, updatePanel, removePanel, restorePanel, loadPanels, savePanels } from './panels.js?v=34';
-import { buildEnvelope, parseEnvelope, mergePanels, mergeReaderProgress, collectReaderProgress, savePendingProgress, LAST_BACKUP_KEY } from './backup.js?v=34';
-import { SEEDED_PANELS } from './panel-art.js?v=34';
+import {collectMissingCovers, searchCoverForItem} from './cover-search.js?v=35';
+import {decodeBarcode, recognizeImage} from './decode.js?v=35';
+import {normalizeCode, parseCode} from './lookup.js?v=35';
+import * as D from './data.js?v=35';
+import * as T from './templates.js?v=35';
+import { mountReader, wireLibbyLinks, listBooks, applyReaderProgress } from './reader.js?v=35';
+import { Store, STORAGE_KEY } from './store.js?v=35';
+import { icon } from './icons.js?v=35';
+import { createDictation } from './voice.js?v=35';
+import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=35';
+import { applyRunAccent } from './theme.js?v=35';
+import { openAutoImport } from './auto-import.js?v=35';
+import { addPanels, updatePanel, removePanel, restorePanel, loadPanels, savePanels } from './panels.js?v=35';
+import { buildEnvelope, parseEnvelope, mergePanels, mergeReaderProgress, collectReaderProgress, savePendingProgress, LAST_BACKUP_KEY } from './backup.js?v=35';
+import { SEEDED_PANELS } from './panel-art.js?v=35';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats', 'reader'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats', reader: 'Reader' };
@@ -169,7 +169,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=34', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=35', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
@@ -568,12 +568,12 @@ async function findMissingCovers() {
       refreshCoverSheet();
       try {
         const result = await searchCoverForItem(item);
-        ui.covers.errors.push(...result.errors.map(e => item.title + ' — ' + e));
+        if (result.errors.length) ui.covers.errors = ["Some cover sources didn't answer — try again later."];
         if (result.status === 'confident') fills.push({kind:item.kind,id:item.id,url:result.candidate.cover});
-        else if (result.status === 'confirm') ui.covers.pending.push({item,candidate:result.candidate});
+        else if (result.status === 'confirm') ui.covers.pending.push({item,candidates:result.candidates});
         else if (result.status === 'error') errors++;
         else notFound++;
-      } catch (e) { errors++; ui.covers.errors.push(item.title + ' — ' + (e.message || 'Lookup failed')); }
+      } catch { errors++; ui.covers.errors = ["Some cover sources didn't answer — try again later."]; }
       if (i + 1 < items.length && !job.cancelled) await new Promise(r => setTimeout(r,250));
     }
   } finally {
@@ -585,7 +585,7 @@ async function findMissingCovers() {
     ui.covers.running = false;
     ui.covers.progress = '';
     ui.covers.report = (job.cancelled ? 'Cancelled. ' : '') + added + ' found & added · ' +
-      ui.covers.pending.length + ' needs confirmation · ' + notFound + ' not found · ' + errors + ' errors' +
+      ui.covers.pending.length + ' needs confirmation · ' + (notFound + errors) + ' not found' +
       (all.length > items.length ? ' · ' + (all.length-items.length) + ' beyond the 50-item limit' : '');
     coverJob = null;
     refreshCoverSheet();
@@ -831,11 +831,65 @@ function applyQuickTranscript(transcript) {
 
 // ---------- Data & sync ----------
 
+const LAST_SYNC = `${STORAGE_KEY}:last-sync`;
+const PRE_SYNC = `${STORAGE_KEY}:pre-sync-backup`;
+function readSyncKey(key) {
+  try { return localStorage.getItem(key) || ''; } catch { return ''; }
+}
+function syncCounts(s) {
+  return [s.runs.length, s.runs.reduce((n,r) => n + (r.issues?.length || 0),0),
+    s.pullItems.length, D.physicalRuns(s).length + (s.physicalTbr?.items?.length || 0)];
+}
+function undoSync() {
+  try {
+    const backup = JSON.parse(readSyncKey(PRE_SYNC));
+    if (!validSeed(backup?.state)) throw new Error();
+    store.replaceState(backup.state);
+    localStorage.removeItem(PRE_SYNC);
+    ui.data.syncReport = 'Sync undone — your previous data is back.';
+    ui.data.backupAt = '';
+    ui.overlay = {type:'data'};
+    renderOverlay();
+    showToast('Sync undone — your previous data is back.');
+  } catch { showToast("Couldn't undo sync."); }
+}
+function validSeed(s) {
+  return s && Array.isArray(s.runs) && Array.isArray(s.pullItems) &&
+    s.physicalTbr && Array.isArray(s.physicalTbr.items);
+}
+function requestSync() {
+  const counts = syncCounts(store.getState());
+  confirmAction({eyebrow:'Sync', title:'Replace local data?',
+    body:`This device has ${counts[0]} runs, ${counts[1]} issue rows, ${counts[2]} pull items and ${counts[3]} TBR books. Sync replaces the library, pull list and TBR with the published snapshot. Local check-offs, ratings, notes and additions absent from the snapshot are removed. Safe merge keeps local data and only fills gaps. Uploaded panels and reader progress are kept. Current data is backed up first and Undo restores it.`,
+    label:'Replace with blank starter', onConfirm:() => { void applySync(); }});
+}
+async function applySync() {
+  try {
+    const response = await fetch('./seed.json?sync=' + Date.now(), {cache:'no-store'});
+    if (!response.ok) throw new Error();
+    const seed = await response.json();
+    if (!validSeed(seed)) throw new Error();
+    const current = store.getState(), before = syncCounts(current), after = syncCounts(seed);
+    const at = new Date().toISOString();
+    try { localStorage.setItem(PRE_SYNC, JSON.stringify({at,state:current})); }
+    catch { showToast("Sync couldn't back up your data — nothing changed."); ui.overlay = {type:'data'}; renderOverlay(); return; }
+    store.replaceState(seed);
+    try { localStorage.setItem(LAST_SYNC, at); } catch { /* backup already saved */ }
+    ui.data.lastSync = at; ui.data.backupAt = at;
+    ui.data.syncReport = ['Runs','Issue rows','Pull','TBR'].map((v,i) => v + ' ' + before[i] + ' → ' + after[i]).join(' · ');
+    ui.overlay = {type:'data'}; renderOverlay();
+    showToast('Sync complete.', 'Undo', undoSync);
+  } catch {
+    ui.overlay = {type:'data'}; renderOverlay();
+    showToast("Sync didn't finish — your data is unchanged.");
+  }
+}
+
 function openData() {
   flushNoteInput();
   destroyDictations();
   stopScanner();
-  ui.data = { mergeText: '', mergePreview: null, error: '', rawRemote: null, lastBackup: (() => { try { return localStorage.getItem(LAST_BACKUP_KEY) || ''; } catch (_) { return ''; } })() };
+  ui.data = { lastSync:readSyncKey(LAST_SYNC), backupAt:(() => { try { return JSON.parse(readSyncKey(PRE_SYNC))?.at || ''; } catch { return ''; } })(), mergeText: '', mergePreview: null, error: '', rawRemote: null, lastBackup: (() => { try { return localStorage.getItem(LAST_BACKUP_KEY) || ''; } catch (_) { return ''; } })() };
   ui.overlay = { type: 'data' };
   renderOverlay();
   focusOverlay();
@@ -843,7 +897,7 @@ function openData() {
 
 function closeData() {
   ui.overlay = null;
-  ui.data = { mergeText: '', mergePreview: null, error: '', rawRemote: null, lastBackup: (() => { try { return localStorage.getItem(LAST_BACKUP_KEY) || ''; } catch (_) { return ''; } })() };
+  ui.data = { lastSync:readSyncKey(LAST_SYNC), backupAt:(() => { try { return JSON.parse(readSyncKey(PRE_SYNC))?.at || ''; } catch { return ''; } })(), mergeText: '', mergePreview: null, error: '', rawRemote: null, lastBackup: (() => { try { return localStorage.getItem(LAST_BACKUP_KEY) || ''; } catch (_) { return ''; } })() };
   renderOverlay();
 }
 
@@ -1209,7 +1263,7 @@ async function handleClick(event) {
     case 'cancel-cover-search': if (coverJob) coverJob.cancelled = true; return;
     case 'cover-use': {
       const i = Number(actionEl.dataset.index), p = ui.covers.pending[i];
-      if (p) { store.setCover(p.item.kind, p.item.id, p.candidate.cover); ui.covers.pending.splice(i,1); refreshCoverSheet(); }
+      if (p) { store.setCover(p.item.kind, p.item.id, p.candidates[Number(actionEl.dataset.candidate || 0)]?.cover); ui.covers.pending.splice(i,1); refreshCoverSheet(); }
       return;
     }
     case 'cover-skip': {
@@ -1218,6 +1272,8 @@ async function handleClick(event) {
       return;
     }
     case 'open-data': openData(); return;
+    case 'sync-replace': requestSync(); return;
+    case 'sync-undo': undoSync(); return;
     case 'close-data': closeData(); return;
     case 'open-scan': openScan(actionEl.dataset.scanMode || 'cover'); return;
     case 'close-scan': closeOverlay(); return;

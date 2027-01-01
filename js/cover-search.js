@@ -15,14 +15,33 @@ function year(v) {
   const m = text(v).match(/\b((?:19|20)\d{2})\b/);
   return m ? Number(m[1]) : null;
 }
+export function deriveCoverQuery(item) {
+  const firstIssueTitle = text(item.firstIssueTitle);
+  let title = (item.kind === 'run' && firstIssueTitle ? firstIssueTitle : text(item.title)).split(/\s+\+\s+/)[0];
+  const variantMatch = title.match(/\s*[·•]\s*Cover\s+([A-Z])\b/i);
+  const variant = variantMatch?.[1]?.toUpperCase() || text(item.variant).toUpperCase().match(/^(?:COVER\s+)?([A-Z])$/)?.[1] || '';
+  title = title.replace(/\s*[·•]\s*Cover\s+[A-Z]\b.*$/i, '');
+  const issue = title.match(/#\s*(\d+(?:\.\d+)?)/) || text(item.issueLabel).match(/#?\s*(\d+(?:\.\d+)?)/);
+  const hint = year(title) || item.year || null;
+  const isTrade = /\b(compact|tpb|omnibus|vol(?:ume)?\.?|edition)\b/i.test(title) || !issue;
+  const series = title.replace(/\s*#\s*\d+(?:\.\d+)?.*$/, '')
+    .replace(/\s*\((?:19|20)\d{2}\)/g, '')
+    .replace(/\s+[—–-]\s+.*$/, '')
+    .replace(/\s*\((?:run|era|by\b)[^)]*\).*$/i, '').trim();
+  return {series, issueNumber:issue?.[1] || '', variant, firstIssueTitle, isTrade, year:hint};
+}
 export function collectMissingCovers(state) {
   return [['run', state.runs], ['pull', state.pullItems], ['shelf', state.physicalTbr?.items]]
     .flatMap(([kind, list]) => (list || []).filter(x => !x.archived && !x.cover && !x.coverKey)
-      .map(x => ({kind, id:x.id, title:text(x.title), issueLabel:kind === 'pull' ? text(x.issueLabel) : '',
-        creator:text(x.creator || x.author || x.extra?.creator || x.extra?.author),
-        publisher:[x.publisher,x.source,x.category,x.extra?.publisher].map(text).find(v => v && v.toLowerCase() !== 'indie') || '',
-        year:year(x.releaseDate) || year(x.extra?.releaseDate) || year(x.title) || year(x.note),
-        isbn:isbn(x.barcode) || isbn(x.isbn) || isbn(x.extra?.isbn)})));
+      .map(x => {
+        const item = {kind, id:x.id, title:text(x.title), issueLabel:kind === 'pull' ? text(x.issueLabel) : '',
+          firstIssueTitle:kind === 'run' ? text(x.issues?.[0]?.title) : '', variant:text(x.variant),
+          creator:text(x.creator || x.author || x.extra?.creator || x.extra?.author),
+          publisher:[x.publisher,x.source,x.category,x.extra?.publisher].map(text).find(v => v && v.toLowerCase() !== 'indie') || '',
+          year:year(x.releaseDate) || year(x.extra?.releaseDate) || year(x.title) || year(x.note),
+          isbn:isbn(x.barcode) || isbn(x.isbn) || isbn(x.extra?.isbn)};
+        return {...item, ...deriveCoverQuery(item)};
+      }));
 }
 function volume(v) {
   const m = text(v).match(/(?:\b(?:vol(?:ume)?\.?|book|part)\s*|#\s*)(\d+)/i);
@@ -72,53 +91,68 @@ export function parseOpenLibrarySearch(data) {
     cover:'https://covers.openlibrary.org/b/id/' + encodeURIComponent(d.cover_i) + '-L.jpg', source:'Open Library'
   }));
 }
-export function parseGoogleBooks(data) {
-  return (data?.items || []).map(x => x.volumeInfo || {}).filter(d => d.title && d.imageLinks?.thumbnail).map(d => ({
-    title:fullTitle(d.title, d.subtitle), subtitle:d.subtitle || '', creators:d.authors || [], publisher:d.publisher || '',
-    years:year(d.publishedDate) ? [year(d.publishedDate)] : [], isbns:(d.industryIdentifiers || []).map(i => i.identifier),
-    cover:String(d.imageLinks.thumbnail).replace(/^http:/i,'https:').replace(/([?&])edge=curl(?:&|$)/, '$1').replace(/[?&]$/, ''),
-    source:'Google Books'
-  })).filter(c => /^https:\/\//i.test(c.cover));
-}
-export async function searchCoverForItem(item, {fetcher = globalThis.fetch, delay = ms => new Promise(r => setTimeout(r,ms))} = {}) {
-  const errors = [], found = [];
+export async function searchCoverForItem(item, {fetcher = globalThis.fetch} = {}) {
+  const q = deriveCoverQuery(item), errors = [];
   async function request(url, source) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
-      try {
-        const res = await fetcher(url, {signal:controller.signal});
-        if (res.status === 429 && !attempt) { clearTimeout(timer); await delay(1000); continue; }
-        if (!res.ok) throw new Error('HTTP ' + res.status + (res.status === 429 ? ' (rate limited)' : ''));
-        return await res.json();
-      } catch (e) { errors.push(source + ': ' + (e.message || 'Network error')); return null; }
-      finally { clearTimeout(timer); }
-    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    try {
+      const res = await fetcher(url, {signal:controller.signal});
+      if (!res.ok) throw new Error('Unavailable');
+      return await res.json();
+    } catch { errors.push(source); return null; }
+    finally { clearTimeout(timer); }
   }
-  const itemISBN = isbn(item.isbn);
-  const fields = 'title,subtitle,author_name,first_publish_year,publish_year,publisher,isbn,cover_i';
-  const ol = await request('https://openlibrary.org/search.json?' + (itemISBN ? 'isbn=' + itemISBN : 'title=' + encodeURIComponent(item.title || '')) + '&limit=10&fields=' + fields, 'Open Library');
-  if (ol) {
-    found.push(...parseOpenLibrarySearch(ol));
-    // ISBN-confirmed edition with no cover_i: the ISBN cover endpoint is
-    // metadata-confirmed here, and ?default=false 404s instead of a blank.
-    if (itemISBN && !found.some(c => (c.isbns || []).some(x => isbn(x) === itemISBN))) {
-      const doc = (ol.docs || []).find(d => d.title && (d.isbn || []).some(x => isbn(x) === itemISBN));
-      if (doc) found.push({title:fullTitle(doc.title, doc.subtitle), subtitle:doc.subtitle || '', creators:doc.author_name || [],
-        publisher:doc.publisher?.[0] || '', years:doc.publish_year || [], isbns:doc.isbn || [],
-        cover:'https://covers.openlibrary.org/b/isbn/' + itemISBN + '-L.jpg?default=false', source:'Open Library'});
+  const result = (status, candidates=[]) => ({status, candidate:candidates[0] || null, candidates:candidates.slice(0,3), errors});
+  const pub = text(item.publisher).toLowerCase();
+  const wikis = /\b(dc|dc comics)\b/.test(pub) ? ['dc'] : /marvel/.test(pub) ? ['marvel'] : ['dc','marvel'];
+  async function wiki(seriesOnly=false) {
+    for (const name of wikis) {
+      const titles = seriesOnly ? [q.series + ' Vol 1', q.series] :
+        [...Array.from({length:6}, (_,i) => q.series + ' Vol ' + (i+1) + ' ' + q.issueNumber),
+          ...(/dc|marvel/.test(pub) ? [] : [q.series + ' ' + q.issueNumber])];
+      const data = await request('https://' + name + '.fandom.com/api.php?action=query&prop=pageimages&piprop=original&titles=' +
+        encodeURIComponent(titles.join('|')) + '&format=json&origin=*', name === 'dc' ? 'DC wiki' : 'Marvel wiki');
+      const hits = Object.values(data?.query?.pages || {}).filter(p => p.original && p.original.height > p.original.width * 1.2)
+        .map(p => ({title:p.title, cover:p.original.source.replace('/revision/latest', '/revision/latest/scale-to-width-down/600'),
+          source:name === 'dc' ? 'DC wiki' : 'Marvel wiki', seriesCover:seriesOnly}))
+        .filter(p => /^https:\/\//i.test(p.cover));
+      if (hits.length) return hits.slice(0,3);
     }
+    return [];
   }
-  const gbQuery = itemISBN ? 'isbn:' + itemISBN : 'intitle:"' + String(item.title || '').replace(/"/g, '') + '"';
-  const gb = await request('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent(gbQuery) + '&maxResults=10&printType=books', 'Google Books');
-  if (gb) found.push(...parseGoogleBooks(gb));
-  const ranked = found.map(c => ({...c, ...scoreCandidate(item,c)})).sort((a,b) => b.score-a.score);
-  const unique = ranked.filter((c,i) => ranked.findIndex(x => x.cover === c.cover) === i);
-  const best = unique[0];
-  if (!best || (best.score < 45 && !best.reasons.includes('ISBN agrees'))) return {status:errors.length >= 2 ? 'error' : 'not-found', candidate:null, candidates:[], errors};
-  const distinctive = coreTitle(item.title).split(' ').filter(Boolean).length >= 2;
-  const exactCore = coreTitle(item.title) === coreTitle(best.title);
-  const confident = best.confident || (!best.mismatch && distinctive && exactCore &&
-    ((best.corroborated && best.score >= 63) || (!unique[1] || best.score - unique[1].score >= 12)));
-  return {status:confident ? 'confident' : 'confirm', candidate:best, candidates:unique.filter(c => c.score >= 45).slice(0,3), errors};
+  async function library() {
+    const id = isbn(item.isbn);
+    const fields = 'title,subtitle,author_name,first_publish_year,publish_year,publisher,isbn,cover_i';
+    const data = await request('https://openlibrary.org/search.json?' + (id ? 'isbn=' + id : 'title=' + encodeURIComponent(q.series)) +
+      '&limit=10&fields=' + fields, 'Open Library');
+    const found = parseOpenLibrarySearch(data);
+    if (id && !found.some(c => c.isbns.some(x => isbn(x) === id))) {
+      const doc = (data?.docs || []).find(d => d.title && (d.isbn || []).some(x => isbn(x) === id));
+      if (doc) found.push({title:fullTitle(doc.title,doc.subtitle), creators:doc.author_name || [], publisher:doc.publisher?.[0] || '',
+        years:doc.publish_year || [], isbns:doc.isbn || [], cover:'https://covers.openlibrary.org/b/isbn/' + id + '-L.jpg?default=false', source:'Open Library'});
+    }
+    const ranked = found.map(c => ({...c,...scoreCandidate({...item,title:q.series},c)})).sort((a,b) => b.score-a.score)
+      .filter(c => c.score >= 45).filter((c,i,a) => a.findIndex(x => x.cover === c.cover) === i);
+    if (!ranked.length) return null;
+    const best = ranked[0], exact = coreTitle(q.series) === coreTitle(best.title);
+    const confident = best.confident || (!best.mismatch && exact && coreTitle(q.series).split(' ').length >= 2 &&
+      (best.corroborated && best.score >= 63 || !ranked[1] || best.score-ranked[1].score >= 12));
+    return result(confident ? 'confident' : 'confirm',ranked);
+  }
+  if (!q.series) return result('not-found');
+  if (!q.isTrade && q.issueNumber) {
+    const issues = await wiki();
+    if (issues.length) return result(issues.length === 1 && (!q.variant || q.variant === 'A') ? 'confident' : 'confirm',issues);
+    const series = await wiki(true);
+    if (series.length) return result('confirm',series);
+    const books = await library();
+    if (books) return books;
+  } else {
+    const books = await library();
+    if (books) return books;
+    const series = await wiki(true);
+    if (series.length) return result('confirm',series);
+  }
+  return result(errors.length ? 'error' : 'not-found');
 }

@@ -1,9 +1,9 @@
-import {parseReceipt} from './receipt.js?v=34';
-import {decodeBarcode, decodeCoverBarcode, recognizeCover, recognizeImage} from './decode.js?v=34';
-import {normalizeCode, parseCode, lookupBarcodeDetails} from './lookup.js?v=34';
-import {parseCoverText, lookupCoverTitle} from './cover-catalog.js?v=34';
-import {titleSimilarity} from './title-match.js?v=34';
-import { lookupBarcodeOnline } from './scanner.js?v=34';
+import {parseReceipt} from './receipt.js?v=35';
+import {decodeBarcode, decodeCoverBarcode, recognizeCover, recognizeImage} from './decode.js?v=35';
+import {normalizeCode, parseCode, lookupBarcodeDetails} from './lookup.js?v=35';
+import {parseCoverText, lookupCoverTitle} from './cover-catalog.js?v=35';
+import {titleSimilarity} from './title-match.js?v=35';
+import { lookupBarcodeOnline } from './scanner.js?v=35';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');

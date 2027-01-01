@@ -1,9 +1,9 @@
-import * as D from './data.js?v=34';
-import { icon } from './icons.js?v=34';
-import { loadPanels } from './panels.js?v=34';
-import { HERO_FALLBACK_ART } from './hero-art.js?v=34';
-import { resolveCover } from './cover-art.js?v=34';
-import { SEEDED_PANELS } from './panel-art.js?v=34';
+import * as D from './data.js?v=35';
+import { icon } from './icons.js?v=35';
+import { loadPanels } from './panels.js?v=35';
+import { HERO_FALLBACK_ART } from './hero-art.js?v=35';
+import { resolveCover } from './cover-art.js?v=35';
+import { SEEDED_PANELS } from './panel-art.js?v=35';
 
 // E Clean Home (v27 D Triptych Panels hero): dynamic comic strips + E Catalog/Library +
 // one Favorite Panels slideshow. No rail, no feed clutter,

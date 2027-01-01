@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 2,
+  "app": "Issue One",
+  "runs": [],
+  "sequences": [],
+  "pullItems": [],
+  "physicalTbr": {
+    "legacyCount": 0,
+    "legacyLabel": "",
+    "items": []
+  },
+  "settings": {
+    "readerName": "",
+    "store": {
+      "name": "My comic shop",
+      "city": "",
+      "discountPct": 0,
+      "subscriber": false
+    },
+    "trial": null
+  },
+  "catalogBaseline": {
+    "runs": 0,
+    "issueRows": 0,
+    "pullItems": 0,
+    "physicalTbr": 0,
+    "threeW3mEntries": 0,
+    "source": "Blank tester seed"
+  },
+  "sync": {
+    "deviceId": "",
+    "lastMergedAt": null
+  },
+  "extra": {},
+  "meta": {
+    "createdAt": "2027-01-01T16:35:22.771Z",
+    "updatedAt": "2027-01-01T16:35:22.771Z"
+  }
+}

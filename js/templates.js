@@ -1,8 +1,8 @@
-import { icon } from './icons.js?v=34';
-import { homeDashboard } from './home.js?v=34';
-import { resolveCover } from './cover-art.js?v=34';
-import { readerViewHTML, readLinksHTML } from './reader.js?v=34';
-import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=34';
+import { icon } from './icons.js?v=35';
+import { homeDashboard } from './home.js?v=35';
+import { resolveCover } from './cover-art.js?v=35';
+import { readerViewHTML, readLinksHTML } from './reader.js?v=35';
+import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=35';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
   activeRuns, archivedRuns, runsByLane, nextMainRun, nextPlannedSequenceItem, sideLaneRuns,
@@ -11,7 +11,7 @@ import {
   getShelfItem, countedIssues, childIssues, physicalRuns, shelfStatusOfRun, isPhysicalRun,
   linkedRuns, combinedGroupProgress, linkCandidates, progressEntities,
   nextReads, recommendationsForRun, isFinishedRun
-} from './data.js?v=34';
+} from './data.js?v=35';
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -19,7 +19,7 @@ export function esc(value) {
 
 const LOGO_SRC = LOGO;
 const BUCKET_ART = { characters: BUCKET_CHARACTERS, universes: BUCKET_UNIVERSES, storylines: BUCKET_STORYLINES };
-const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=34';
+const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=35';
 function logoMark(cls = 'empty-logo') {
   return `<span class="${cls}" aria-hidden="true"><img src="${LOGO_SRC}" alt=""></span>`;
 }
@@ -1310,6 +1310,14 @@ export function dataHTML(state, ui) {
         ${ui.storageError ? `<div class="form-error" role="alert">${icon('alert')} Storage is full or blocked, so the latest change may not persist after reload. Export a backup now.</div>` : ''}
         ${ui.loadError ? `<div class="form-error" role="alert">${icon('alert')} The saved data was unreadable, so the known snapshot opened. An unreadable copy was kept in local storage.</div>` : ''}
       </div>
+      <section class="data-section sync-section" aria-labelledby="sync-title">
+        <h3 class="drawer-label" id="sync-title">Sync</h3>
+        <p class="field-hint">Replace this device's library, pull list and TBR with the latest published blank starter data (reset).</p>
+        <div class="data-actions"><button type="button" class="btn btn-primary" data-action="sync-replace">${icon('sync')} Sync</button>
+        ${d.backupAt ? `<button type="button" class="btn btn-ghost" data-action="sync-undo">Undo last sync</button><span class="field-hint">Backup: ${esc(d.backupAt)}</span>` : ''}</div>
+        <p class="field-hint">${d.lastSync ? 'Last synced: ' + esc(d.lastSync) : 'Never synced on this device'}</p>
+        ${d.syncReport ? `<p role="status">${esc(d.syncReport)}</p>` : ''}
+      </section>
       <section class="data-section cover-search-section" aria-labelledby="covers-title">
         <h3 class="drawer-label" id="covers-title">Covers</h3>
         <p class="field-hint">Find missing covers by searching public cover sources. Existing covers are never replaced.</p>
@@ -1321,10 +1329,10 @@ export function dataHTML(state, ui) {
           ${ui.covers?.report ? `<p>${esc(ui.covers.report)}</p>` : ''}
         </div>
         ${(ui.covers?.errors || []).map(e => `<p class="field-hint">${esc(e)}</p>`).join('')}
-        ${(ui.covers?.pending || []).map((p, i) => `<article class="cover-confirm">
-          <img src="${esc(p.candidate.cover)}" alt="" loading="lazy">
-          <div><strong>${esc(p.item.title)}</strong><p>${esc([p.candidate.title, p.candidate.years?.[0], p.candidate.publisher, p.candidate.source].filter(Boolean).join(' · '))}</p>
-          <button type="button" class="btn btn-primary btn-sm" data-action="cover-use" data-index="${i}">Use</button>
+        ${(ui.covers?.pending || []).map((p, i) => `<article class="cover-confirm"><div><strong>${esc(p.item.title)}</strong>
+          ${(p.candidates || []).map((c,j) => `<div class="cover-option"><img src="${esc(c.cover)}" alt="" loading="lazy">
+          <p>${esc([c.title,c.seriesCover ? 'Series cover' : '',c.publisher,c.source].filter(Boolean).join(' · '))}</p>
+          <button type="button" class="btn btn-primary btn-sm" data-action="cover-use" data-index="${i}" data-candidate="${j}">Use</button></div>`).join('')}
           <button type="button" class="btn btn-ghost btn-sm" data-action="cover-skip" data-index="${i}">Skip</button></div></article>`).join('')}
       </section>
       <section class="data-section" aria-labelledby="baseline-title">

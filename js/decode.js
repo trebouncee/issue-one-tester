@@ -1,4 +1,4 @@
-import {normalizeCode} from './lookup.js?v=34';
+import {normalizeCode} from './lookup.js?v=35';
 let loading;
 export function loadZXing() {
   if(window.ZXing?.BrowserMultiFormatReader) return Promise.resolve(window.ZXing);
