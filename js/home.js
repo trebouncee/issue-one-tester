@@ -1,7 +1,7 @@
 import * as D from './data.js?v=22';
 import { icon } from './icons.js?v=22';
 import { loadPanels } from './panels.js?v=26';
-import { HERO_FALLBACK_ART } from './hero-art.js?v=27';
+import { HERO_FALLBACK_ART } from './hero-art.js?v=27.1';
 
 // E Clean Home (v27 D Triptych Panels hero): dynamic comic strips + E Catalog/Library +
 // one Favorite Panels slideshow. No rail, no feed clutter,
@@ -38,7 +38,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
     for (const entry of [...preferred, ...runs, ...pulls, ...shelfItems]) {
       const src = entry && typeof entry === 'object' ? entry.cover : entry;
       const title = entry && typeof entry === 'object' ? entry.title : 'Comic art';
-      if (!src || seen.has(src)) continue;
+      if (!src || seen.has(src) || !/^(data:image\/|https?:\/\/|\.\/|\/)/.test(src)) continue;
       seen.add(src); pool.push({ src, title: title || 'Comic art' });
     }
     const strips = [0, 1, 2].map(i => pool[i] || { src: heroFallbackArt[i], title: 'Dynamic comic panel art' });
