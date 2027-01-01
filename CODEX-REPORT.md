@@ -1,3 +1,32 @@
+# v17 scan and import
+
+## Changes and cause
+
+Native BarcodeDetector was the only barcode path. Capture did not decode UPCs and the scanner lacked manual entry. Photo OCR depended on TextDetector, lookup used one catalog, and manual imports did not look up candidates automatically.
+
+Added lazy ZXing decoding for live frames and still photos, Tesseract OCR fallback, manual scanner lookup, progress and retry messages, barcode normalization and local publisher/add-on interpretation. Scanner and import share lookup and prefill. Quick add and import queue expose issue, variant, publisher/date and other available details. Updated cache and module references to v17. Storage remains issue-one-tester:v1.
+
+## Catalog checks
+
+Live curl checks used Marvel 75960609134800311 (Uncanny X-Men), DC 76194136888700311 (Man-Bat), and Watchmen ISBN 9781401245252. The base UPC is sent to catalogs and the add-on is interpreted locally.
+
+- UPCitemdb returned a title and Marvel Comics for 759606091348, no item for 761941368887, and HTTP 429 for the ISBN. Its Marvel title text may be inaccurate, so review it.
+- Open Library returned 404 for both comic UPCs and Watchmen, DC Comics and a cover for the ISBN.
+- Google Books returned 429 for all three. It remains a best-effort fallback.
+- Internet Archive returned no comic hits and an unrelated pallet record for the ISBN. It was removed from active lookup.
+
+## Verification
+
+Node syntax checks and photo-import, next-reads and scan-import tests passed. The generated tests/upc-759606091348.png decoded in the browser and populated the import queue with the UPC and Marvel. The browser lookup did not return a title for that UPC during QA. Manual scanner lookup of 9781401245252 populated Watchmen and DC Comics. A disposable QA entry was added and undone, then reload showed 0 Library / 0 Pull / 0 TBR. Navigation had no Vision tab.
+
+Screenshots are qa-v17/blank.png and qa-v17/autofill.png.
+
+Publication: local commit created. Push to trebouncee/issue-one-tester main failed because Git could not read a GitHub username. The gh command is unavailable. No deployment was triggered by this attempt.
+
+## Caveats
+
+Real phone camera and iOS Safari were not tested. Camera permission and network access are needed for the camera and lazy decoder/OCR downloads respectively. Catalog rate limits, CORS and incomplete metadata can prevent matches. Barcode add-ons are not always detected by cameras or native detectors. Verify all inferred fields before saving.
+
 # Issue One tester report
 
 ## Changes
@@ -66,3 +95,33 @@ native to Issue One: no source links or branding anywhere in the UI
 Version references and service-worker cache bumped to 16 (8 suggestions shown so the path destination, e.g. Avengers vs. X-Men, is visible).
 `node tests/next-reads.mjs` covers Second Coming → Generation Hope → AvX
 ordering, owned/pull dedupe, generic matching and the blank state.
+
+## v18 receipt import
+
+Added plain-text receipt parsing, editable price and quantity, duplicate suppression and confirmation before adding. See COEX-REPORT.md for parser results and backend gaps. Version and cache references updated to v18.
+
+### Publication and upload staging
+
+HTTPS push failed because Git could not read a GitHub username. The existing repository has no configured remote name. SSH keys and credential stores were not inspected. The upload-staging folder contains only the following changed files from v17 and v18.
+
+- `CODEX-REPORT.md`
+- `COEX-REPORT.md`
+- `index.html`
+- `js/app.js`
+- `js/auto-import.js`
+- `js/decode.js`
+- `js/home.js`
+- `js/lookup.js`
+- `js/receipt.js`
+- `js/scanner.js`
+- `js/store.js`
+- `js/templates.js`
+- `qa-v17/autofill.png`
+- `qa-v17/blank.png`
+- `qa-v18/blank.png`
+- `qa-v18/receipt.png`
+- `sw.js`
+- `tests/live-lookups.mjs`
+- `tests/receipt.mjs`
+- `tests/scan-import.mjs`
+- `tests/upc-759606091348.png`
