@@ -9,7 +9,7 @@ const sw = read('../sw.js');
 // Core promise, verbatim on Home + boot
 for (const phrase of [
   'Track what you own, follow reading orders, and get what to read next.',
-  'Not a reader yet',
+  'Now with a reader for files you own',
   'Know what to read next.',
   'Add what you own',
   'Put it in order',
@@ -17,7 +17,7 @@ for (const phrase of [
   'your reading order is the core',
   'Blank tester — starts at 0 / 0 / 0',
 ]) assert.ok(home.includes(phrase), `home missing: ${phrase}`);
-assert.ok(index.includes('Track what you own, follow reading orders, get what to read next. Not a reader yet'));
+assert.ok(index.includes('read DRM-free CBZ, PDF and EPUB files you own'));
 // Catalog secondary, reading order core — in Library/Search empty states too
 assert.ok(templates.includes('Reading order is the core — catalog details just help fill in titles.'));
 assert.ok(templates.includes('Catalog lookup only fills details — the order is yours.'));
@@ -31,6 +31,6 @@ for (const tab of ["'Home'", "'Library'", "'Pull'", "'TBR'", "'Search'"])
 // Matte black onboarding + v23 cache bust
 assert.ok(styles.includes('.home-onboarding'));
 assert.ok(styles.includes('background: #050506'));
-assert.ok(index.includes('./styles.css?v=23') && index.includes('./js/app.js?v=23'));
-assert.ok(sw.includes("issue-one-tester-v23"));
-console.log('v23 onboarding copy, catalog-secondary framing, no Vision tab, matte style and cache version passed.');
+assert.ok(index.includes('./styles.css?v=24') && index.includes('./js/app.js?v=24'));
+assert.ok(sw.includes("issue-one-tester-v24"));
+console.log('Onboarding copy (reader for owned files), catalog-secondary framing, no Vision tab, matte style and cache version passed.');

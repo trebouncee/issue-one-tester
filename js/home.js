@@ -44,7 +44,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
   let body='';
   if(empty) {
     body='<div class="home-empty home-onboarding">'+logoMark('home-empty-logo')
-      +'<p class="home-kicker">Reading orders, not a reader — yet</p>'
+      +'<p class="home-kicker">Reading order first · reader for files you own</p>'
       +'<h1 id="home-title">Know what to read next.</h1>'
       +'<p class="home-lead">Track what you own, follow reading orders, and get what to read next.</p>'
       +'<ol class="home-steps">'
@@ -52,8 +52,8 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
       +'<li><strong>Put it in order</strong><span>Now Reading, Up Next, Side Lane — your order, your pace.</span></li>'
       +'<li><strong>Check off, get next</strong><span>Finish an issue and Issue One surfaces what\'s next.</span></li>'
       +'</ol>'
-      +'<p class="home-note"><strong>Not a reader yet.</strong> You read in your apps or on paper; Issue One keeps your place. Catalog lookups just help fill in details — your reading order is the core.</p>'
-      +'<div class="home-empty-actions"><button class="home-primary" data-action="open-quick">'+icon('plus')+' Add your first comic</button><button class="home-outline" data-action="open-auto-import">'+icon('scan')+' Scan UPC or cover</button></div>'
+      +'<p class="home-note"><strong>Now with a reader for files you own.</strong> Upload DRM-free CBZ, PDF or EPUB and read here with your page saved on this device — or jump to Marvel, DC, Libby or Kindle from any book. Catalog lookups just help fill in details; your reading order is the core.</p>'
+      +'<div class="home-empty-actions"><button class="home-primary" data-action="open-quick">'+icon('plus')+' Add your first comic</button><button class="home-outline" data-action="open-auto-import">'+icon('scan')+' Scan UPC or cover</button><a class="home-outline" href="#reader">Open reader</a></div>'
       +'<p class="home-blank-note">Blank tester — starts at 0 / 0 / 0. Your data stays on this device.</p>'
       +'</div>'+stats;
   } else {

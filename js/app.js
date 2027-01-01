@@ -1,7 +1,8 @@
 import {decodeBarcode, recognizeImage} from './decode.js?v=22';
 import {normalizeCode, parseCode} from './lookup.js?v=22';
 import * as D from './data.js?v=22';
-import * as T from './templates.js?v=23';
+import * as T from './templates.js?v=24';
+import { mountReader, wireLibbyLinks } from './reader.js?v=24';
 import { Store } from './store.js?v=22';
 import { icon } from './icons.js?v=22';
 import { createDictation } from './voice.js?v=22';
@@ -9,8 +10,8 @@ import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOn
 import { applyRunAccent } from './theme.js?v=22';
 import { openAutoImport } from './auto-import.js?v=22';
 
-const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats'];
-const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats' };
+const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats', 'reader'];
+const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats', reader: 'Reader' };
 
 const store = new Store();
 let app, viewEl, mainEl, sideRailEl, mobileTopEl, bottomNavEl, fabEl, selectionRootEl, overlayRootEl, toastRootEl;
@@ -128,7 +129,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=23', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=24', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
@@ -191,6 +192,7 @@ function render() {
   fabEl.innerHTML = T.fabClusterHTML();
   selectionRootEl.innerHTML = T.selectionBarHTML(state, ui);
   viewEl.innerHTML = T.viewHTML(state, ui);
+  if (ui.route === 'reader') mountReader(document.getElementById('reader-root'), showToast);
   document.title = `${ROUTE_TITLES[ui.route] || 'Home'} · Issue One`;
   if (mainEl) {
     mainEl.scrollTop = ui.resetScroll ? 0 : scroll;
@@ -934,6 +936,8 @@ async function handleClick(event) {
       return;
     }
   }
+  const libbyEl = event.target.closest('[data-libby-title]');
+  if (libbyEl && !libbyEl.closest('#reader-root')) wireLibbyLinks(document);
   const actionEl = event.target.closest('[data-action]');
   if (!actionEl) return;
   const action = actionEl.dataset.action;
@@ -948,6 +952,7 @@ async function handleClick(event) {
       return;
     }
     case 'close-drawer': closeOverlay(); return;
+    case 'open-reader': { if (ui.overlay) closeOverlay(); navigate('reader'); return; }
     case 'header-back': {
       if (ui.overlay) { closeOverlay(); return; }
       if (ui.route !== 'home') { navigate('home'); return; }

@@ -1,14 +1,14 @@
 // Network-first offline shell for the blank tester.
-const CACHE = 'issue-one-tester-v23';
+const CACHE = 'issue-one-tester-v24';
 const SHELL = [
-  './', './index.html', './design-tokens.css?v=23', './styles.css?v=23',
-  './manifest.webmanifest?v=23', './assets/app-icon-full-bleed.jpg', './assets/issue-logo.png?v=23',
+  './', './index.html', './design-tokens.css?v=24', './styles.css?v=24',
+  './manifest.webmanifest?v=24', './assets/app-icon-full-bleed.jpg', './assets/issue-logo.png?v=24',
   './assets/bg-archival-halftone-dark.svg?v=22', './assets/banner-archival-panels.svg?v=22',
   './assets/tab-bar-5-icons-ivory.svg', './assets/icon-bell-vermilion-dot.svg?v=22',
   './js/assets-data.js?v=22', './js/cover-catalog.js?v=22', './js/title-match.js?v=22',
-  './js/app.js?v=23', './js/data.js?v=22', './js/icons.js?v=22',
-  './js/scanner.js?v=22', './js/decode.js?v=22', './js/receipt.js?v=22', './js/lookup.js?v=22', './js/store.js?v=22', './js/templates.js?v=23',
-  './js/home.js?v=23', './js/theme.js?v=22', './js/voice.js?v=22', './js/auto-import.js?v=22'
+  './js/app.js?v=24', './js/data.js?v=22', './js/icons.js?v=22',
+  './js/scanner.js?v=22', './js/decode.js?v=22', './js/receipt.js?v=22', './js/lookup.js?v=22', './js/store.js?v=22', './js/templates.js?v=24',
+  './js/home.js?v=24', './js/reader.js?v=24', './js/theme.js?v=22', './js/voice.js?v=22', './js/auto-import.js?v=22'
 ];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => Promise.all(SHELL.map(url => cache.add(url).catch(() => undefined)))).then(() => self.skipWaiting()));

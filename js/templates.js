@@ -1,5 +1,6 @@
 import { icon } from './icons.js?v=22';
-import { homeDashboard } from './home.js?v=23';
+import { homeDashboard } from './home.js?v=24';
+import { readerViewHTML, readLinksHTML } from './reader.js?v=24';
 import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=22';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
@@ -138,6 +139,7 @@ export function sidebarHTML(state, ui) {
   </nav>
   <div class="rail-tools">
     <p class="rail-label">Tools</p>
+    <a class="rail-tool" href="#reader">${icon('library')}<span>Reader</span></a>
     <a class="rail-tool" href="#stats">${icon('stats')}<span>Stats</span></a>
     <button type="button" class="rail-tool" data-action="open-quick">${icon('plus')}<span>Quick add</span></button>
     <button type="button" class="rail-tool" data-action="open-scan">${icon('scan')}<span>Scan to add</span></button>
@@ -1062,6 +1064,7 @@ export function viewHTML(state, ui) {
   if (ui.route === 'pull') return pullViewHTML(state, ui);
   if (ui.route === 'shelf') return shelfViewHTML(state, ui);
   if (ui.route === 'search') return searchViewHTML(state, ui);
+  if (ui.route === 'reader') return readerViewHTML();
   if (ui.route === 'stats') return statsViewHTML(state, ui);
   return homeViewHTML(state, ui);
 }
@@ -1102,6 +1105,12 @@ export function drawerHTML(state, runId) {
           ${progressLine(run)}
           <p class="drawer-next">${run.archived ? 'Archived — restore to return it to its lane.' : combined ? (combined.complete ? 'All issues checked across linked editions.' : combined.nextLabel ? `Next in the linked series: ${esc(combined.nextLabel)}` : `Combined progress: ${esc(combined.label)}`) : p.complete ? (run.lane === 'finished' ? 'Finished. Completed runs are kept out of active lanes.' : 'All issues checked. Its lane is preserved.') : next ? `Next up: ${esc(issueLabel(next))}` : p.unknown ? 'Progress is not tracked yet — no issue rows in this run.' : 'No unchecked issue.'}</p>
         </div>
+        <section class="drawer-section drawer-read" aria-labelledby="drawer-read-label">
+          <h3 id="drawer-read-label" class="drawer-label">Read</h3>
+          <p class="field-hint">Search this title in your reading apps, or read a DRM-free CBZ, PDF or EPUB file you own in the Reader.</p>
+          ${readLinksHTML(run.title)}
+          <button type="button" class="btn btn-ghost btn-sm" data-action="open-reader">Open Reader</button>
+        </section>
         ${isFinishedRun(run) ? `<section class="drawer-section drawer-next-reads">${nextReadsHTML(state, { run, limit: 8, heading: 'Read next' })}</section>` : ''}
         ${(combined || candidates.length) ? `<section class="drawer-section linked-section" aria-labelledby="drawer-linked-label">
           <h3 id="drawer-linked-label" class="drawer-label">Linked editions</h3>
