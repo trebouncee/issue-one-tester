@@ -145,3 +145,87 @@ Manual ISBN Add automatically looked up 9781401245252 and populated Watchmen and
 Both exact shelf photos were uploaded in the local browser. Shelf one showed 27 segments. Shelf two showed 27 segments at the observed snapshot. Neither OCR pass was run to completion, so correct/partial/wrong candidate counts are unverified. The existing Watchmen candidate remained in the queue and is unrelated to the shelf photos. Screenshots are in qa-v20/. No entries were saved. The local Home remained 0/0/0.
 
 The segmentation and OCR changes remain heuristic. Live deployment was not attempted. Personal files were untouched.
+
+## v21 UPC and single-cover tester
+
+- Photo import defaults to Cover, followed by UPC, Single spine and Bulk spines (experimental). Receipt paste remains available. One cover or UPC at a time is recommended.
+- Cover uploads and captures decode a barcode first, then read the whole cover and a grayscale, high-contrast top-third crop if no barcode is found. Text parsing filters common publisher and price lines and attempts to retain subtitles, volume, issue and credits.
+- Open Library and Google Books title searches use multiple query variants and similarity scoring. Results below 60% retain the OCR title without catalog enrichment. A cover without readable identifying text stays untitled for manual entry or UPC scanning.
+- UPC add-ons retain the locally interpreted issue, cover and printing. UPCitemdb titles are cleaned. Secondary title lookup fills missing details only with at least 85% title similarity. An unmatched DC code retains DC, issue 3, Cover A, first printing and the code, with no invented title.
+- ISBN lookup combines Open Library edition and author records with Google Books. Successful code lookups are cached locally for 30 days. HTTP 429 gets one delayed retry.
+- The editable confirmation queue includes title, creator, series, issue, publisher, variant, release date, price, quantity, volume, code and destination. It shows preview, completeness, missing fields and duplicate warnings. Only explicitly accepted candidates are added.
+- Storage remains `issue-one-tester:v1`, with a blank 0 Library / 0 Pull / 0 TBR seed. No Vision tab, paid API, key or personal-copy changes.
+
+### Source limits
+
+UPCitemdb's free trial is rate-limited and its titles can contain retail noise or conflicting issue numbers. Google Books can return 429 without a key. Open Library is stronger for ISBNs and collected editions; single-issue UPCs are often absent. Title matches can refer to another edition. OCR reads visible text, not artwork, and may miss stylized mastheads. Virgin variants without identifying text or a barcode cannot be identified reliably without a vision model or backend. Review all suggested fields. OCR and barcode fallback libraries may require a network download.
+
+### Verification and publication
+
+Node syntax checks for all project JavaScript and the service worker passed. Offline fixture tests passed for `upc-cover`, `scan-import`, `photo-import`, `receipt` and `next-reads`. Fixtures cover the three supplied codes, title cleaning, cover text, no-match, source merging, retry/cache and blank seed. No live catalog, real camera or browser OCR accuracy was verified in this run.
+
+The changed files are staged under `upload-staging/v21/`. Existing staging material was preserved. No push or deployment was performed. The tester is ready for browser QA with the supplied cover images and manual codes.
+
+### Changed files
+
+- `.gitignore`
+- `index.html`
+- `sw.js`
+- `js/app.js`
+- `js/auto-import.js`
+- `js/cover-catalog.js`
+- `js/decode.js`
+- `js/home.js`
+- `js/lookup.js`
+- `js/scanner.js`
+- `js/store.js`
+- `js/templates.js`
+- `js/title-match.js`
+- `tests/scan-import.mjs`
+- `tests/upc-cover.mjs`
+- `CODEX-REPORT.md`
+
+## v22 QA fixes
+
+The following observations come from Vision's v21 browser QA. The v22 column describes the implemented behavior and fixture coverage. Real cover identification still needs browser QA.
+
+| Case | v21 filled | v21 missing or incorrect | v22 behavior |
+| --- | --- | --- | --- |
+| Blank home | 0 Library / 0 Pull / 0 TBR | None | Seed unchanged, tested |
+| Watchmen ISBN | Title, DC Comics, cover, 2014 | Author, series, volume, price, issue | Resolve edition/work author keys and merge Google authors. Other fields remain missing unless sourced |
+| Marvel UPC | Issue 3, Marvel, Cover A, 1st | Title and other catalog fields | Preserve local fields, distinguish 429 from no match |
+| DC UPC | Issue 3, DC, Cover A, 1st | Title and other catalog fields | Preserve local fields, leave title blank without a match |
+| Vixen cover | Garbage OCR | Title, volume, creators | Reject noise, prioritize masthead, retain volume and credit lines |
+| Absolute Wonder Woman cover | Garbage OCR | Barcode or title, issue, creators | Try rotated and cropped barcode passes before OCR |
+| Batman cover | Creator text in title | Masthead, subtitle, creators | Separate creator-like lines and prioritize uppercase masthead |
+| Virgin Static cover | Garbage OCR | Identifying text | Blank title with manual/UPC instructions; no lookup when OCR is rejected |
+
+Cover OCR uses Tesseract sparse and block passes on the full cover, an enlarged top half and an inverted threshold variant. OCR lines are deduplicated and scored for letters, vowel ratio, word length and symbols. Creator recognition and masthead selection remain heuristic. Barcode decoding tries rotations and bottom crops with ZXing TRY_HARDER where supported. The preview is capped at 45vh.
+
+Open Library is tried first for title search. Google Books is tried when Open Library has no confident result. Successful title matches are cached for 30 days. A rate-limited result is reported only when all attempted sources return 429. UPCitemdb retries once after 800ms. ISBN results merge author names from actual source responses.
+
+### Verification
+
+All JavaScript and service worker syntax checks passed. Node suites `qa-v22`, `upc-cover`, `scan-import`, `photo-import`, `receipt` and `next-reads` passed. Tests use offline fixtures, including rejected OCR with zero requests, creator separation, ISBN author merge, source order and retry/status handling. Live OCR, barcode recovery and catalog availability were not verified in this run.
+
+Free source limits still apply. OCR can miss stylized text or mistake artwork for letters. A virgin cover without identifying text or a barcode needs manual entry. Catalogs can omit creators and single issues. No paid services or keys were added.
+
+### Changed files and publication
+
+Staged locally in `upload-staging/v22/`. No push or deployment performed. Earlier staging and QA files were preserved.
+
+- `.gitignore`
+- `index.html`
+- `styles.css`
+- `sw.js`
+- `js/app.js`
+- `js/auto-import.js`
+- `js/cover-catalog.js`
+- `js/decode.js`
+- `js/home.js`
+- `js/lookup.js`
+- `js/scanner.js`
+- `js/store.js`
+- `js/templates.js`
+- `tests/qa-v22.mjs`
+- `CODEX-REPORT.md`

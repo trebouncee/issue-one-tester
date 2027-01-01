@@ -952,7 +952,7 @@ kbd { display: inline-block; padding: 1px 5px; border-radius: 5px; background: v
   min-height: 40px; background: #111114; color: var(--ink); border: 1px solid var(--hairline-strong);
   border-radius: 8px; padding: 8px; max-width: 100%;
 }
-.import-canvas { display: block; width: 100%; height: auto; touch-action: none; margin-top: 12px; }
+.import-canvas { display: block; width: 100%; height: auto; max-height: 45vh; object-fit: contain; touch-action: none; margin-top: 12px; }
 .import-card { border: 1px solid var(--hairline-strong); border-radius: 12px; padding: 12px; margin: 10px 0; }
 .import-card label { display: grid; gap: 4px; margin: 8px 0; }
 .import-cover { width: 74px; max-height: 112px; object-fit: contain; }

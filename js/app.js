@@ -1,13 +1,13 @@
-import {decodeBarcode, recognizeImage} from './decode.js?v=20';
-import {normalizeCode, parseCode} from './lookup.js?v=20';
-import * as D from './data.js?v=20';
-import * as T from './templates.js?v=20';
-import { Store } from './store.js?v=20';
-import { icon } from './icons.js?v=20';
-import { createDictation } from './voice.js?v=20';
-import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=20';
-import { applyRunAccent } from './theme.js?v=20';
-import { openAutoImport } from './auto-import.js?v=20';
+import {decodeBarcode, recognizeImage} from './decode.js?v=22';
+import {normalizeCode, parseCode} from './lookup.js?v=22';
+import * as D from './data.js?v=22';
+import * as T from './templates.js?v=22';
+import { Store } from './store.js?v=22';
+import { icon } from './icons.js?v=22';
+import { createDictation } from './voice.js?v=22';
+import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=22';
+import { applyRunAccent } from './theme.js?v=22';
+import { openAutoImport } from './auto-import.js?v=22';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats' };
@@ -128,7 +128,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=20', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=22', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
@@ -481,6 +481,16 @@ async function handleScanCapture(result, extraBarcode) {
   return processScanImage(result?.dataUrl, result?.mode || ui.scan.mode);
 }
 
+function addImportItems(items) {
+        for (const item of items) {
+          const data = { title: item.title, creator: item.author || item.creator, publisher:item.publisher, category:item.category, cover: item.cover, barcode: item.upc, issueLabel:item.issueLabel, variant:item.variant, releaseDate:item.releaseDate, amount:item.amount, quantity:item.quantity, note: [item.series,item.issueLabel ? '#' + String(item.issueLabel).replace(/^#/, '') : '',item.variant,item.publisher,item.releaseDate,item.author || item.creator,item.volume ? 'Vol. ' + item.volume : ''].filter(Boolean).join(' · ') };
+          if (item.dest === 'TBR') store.addShelf(data);
+          else if (item.dest === 'Pull') store.addPull(data);
+          else store.addRun(data);
+        }
+        showToast('Imported ' + items.length + ' candidate(s).');
+}
+
 async function handleBarcodeCode(code, coverData) {
   const raw = normalizeCode(code);
   if (!raw || ui.scan.busy) return;
@@ -508,6 +518,10 @@ async function handleBarcodeCode(code, coverData) {
 
 async function processScanImage(dataUrl, mode) {
   if (!dataUrl || ui.scan.busy) return;
+  if(mode==='cover'){
+    stopScanner();ui.overlay=null;renderOverlay();
+    openAutoImport(addImportItems,dataUrl);return;
+  }
   ui.scan.busy = true;
   stopScanner();
   ui.scan.message = 'Decoding…'; updateScanDom();
@@ -981,15 +995,7 @@ async function handleClick(event) {
       break;
     }
     case 'open-auto-import': {
-      openAutoImport((items) => {
-        for (const item of items) {
-          const data = { title: item.title, creator: item.author, cover: item.cover, barcode: item.upc, issueLabel:item.issueLabel, variant:item.variant, releaseDate:item.releaseDate, amount:item.amount, quantity:item.quantity, note: [item.publisher,item.releaseDate,item.author,item.volume].filter(Boolean).join(' · ') };
-          if (item.dest === 'TBR') store.addShelf(data);
-          else if (item.dest === 'Pull') store.addPull(data);
-          else store.addRun(data);
-        }
-        showToast('Imported ' + items.length + ' candidate(s).');
-      });
+      openAutoImport(addImportItems);
       return;
     }
     case 'open-search-lookup': {
