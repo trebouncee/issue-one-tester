@@ -31,6 +31,6 @@ for (const tab of ["'Home'", "'Library'", "'Pull'", "'TBR'", "'Search'"])
 // Matte black onboarding + v23 cache bust
 assert.ok(styles.includes('.home-onboarding'));
 assert.ok(styles.includes('background: #050506'));
-assert.ok(index.includes('./styles.css?v=33') && index.includes('./js/app.js?v=33'));
-assert.ok(sw.includes("issue-one-tester-v33"));
+assert.ok(index.includes('./styles.css?v=34') && index.includes('./js/app.js?v=34'));
+assert.ok(sw.includes("issue-one-tester-v34"));
 console.log('Onboarding copy (reader for owned files), catalog-secondary framing, no Vision tab, matte style and cache version passed.');

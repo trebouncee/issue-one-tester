@@ -1,7 +1,7 @@
 import {
   SCHEMA_VERSION, createSeedState, normalizeState, mergeStates, createId,
   getRun, LANE_KEYS, CATEGORIES, inferCategory, sanitizeCoverUrl
-} from './data.js?v=33';
+} from './data.js?v=34';
 
 export const STORAGE_KEY = 'issue-one-tester:v1';
 
@@ -196,6 +196,26 @@ export class Store {
     this.persist();
     this.emit();
     return result.summary;
+  }
+
+  setCover(kind, id, url) {
+    return this.applyCovers([{kind, id, url}]);
+  }
+
+  applyCovers(entries) {
+    return this.commit(s => {
+      let changed = false;
+      for (const {kind, id, url} of entries || []) {
+        const list = kind === 'run' ? s.runs : kind === 'pull' ? s.pullItems : kind === 'shelf' ? s.physicalTbr.items : null;
+        const item = list?.find(x => x.id === id);
+        const clean = sanitizeCoverUrl(url);
+        if (!item || item.cover || item.coverKey || !/^https?:\/\//i.test(clean)) continue;
+        item.cover = clean;
+        item.updatedAt = nowISO();
+        changed = true;
+      }
+      return changed;
+    });
   }
 
   // ---------- Runs ----------

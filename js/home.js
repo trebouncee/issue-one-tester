@@ -1,9 +1,9 @@
-import * as D from './data.js?v=33';
-import { icon } from './icons.js?v=33';
-import { loadPanels } from './panels.js?v=33';
-import { HERO_FALLBACK_ART } from './hero-art.js?v=33';
-import { resolveCover } from './cover-art.js?v=33';
-import { SEEDED_PANELS } from './panel-art.js?v=33';
+import * as D from './data.js?v=34';
+import { icon } from './icons.js?v=34';
+import { loadPanels } from './panels.js?v=34';
+import { HERO_FALLBACK_ART } from './hero-art.js?v=34';
+import { resolveCover } from './cover-art.js?v=34';
+import { SEEDED_PANELS } from './panel-art.js?v=34';
 
 // E Clean Home (v27 D Triptych Panels hero): dynamic comic strips + E Catalog/Library +
 // one Favorite Panels slideshow. No rail, no feed clutter,
@@ -153,8 +153,9 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
   const grid = shown.length
     ? '<div class="ec-grid">' + shown.slice(0, 24).map(it => {
         const inner = '<span class="ec-cover-wrap">' + coverBox(it.cover, it.title, 'ec-cover', { coverKey: it.coverKey })
-          + '<span class="ec-cover-label">' + esc(it.label) + '</span><span class="ec-badge ec-badge-' + it.badge.toLowerCase() + '">' + it.badge + '</span></span>'
+          + '<span class="ec-badge ec-badge-' + it.badge.toLowerCase() + '">' + it.badge + '</span></span>'
           + '<span class="ec-item-title">' + esc(it.title) + '</span>'
+          + (it.label && it.label.trim().toLowerCase() !== it.title.trim().toLowerCase() ? '<span class="ec-item-label">' + esc(it.label) + '</span>' : '')
           + (it.creator ? '<span class="ec-item-creator">' + esc(it.creator) + '</span>' : '')
           + '<span class="ec-progress"><i style="width:' + Math.max(0, Math.min(100, it.percent || 0)) + '%"></i></span>';
         return it.kind === 'run'

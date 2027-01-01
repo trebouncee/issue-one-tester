@@ -1,8 +1,8 @@
-import { icon } from './icons.js?v=33';
-import { homeDashboard } from './home.js?v=33';
-import { resolveCover } from './cover-art.js?v=33';
-import { readerViewHTML, readLinksHTML } from './reader.js?v=33';
-import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=33';
+import { icon } from './icons.js?v=34';
+import { homeDashboard } from './home.js?v=34';
+import { resolveCover } from './cover-art.js?v=34';
+import { readerViewHTML, readLinksHTML } from './reader.js?v=34';
+import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=34';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
   activeRuns, archivedRuns, runsByLane, nextMainRun, nextPlannedSequenceItem, sideLaneRuns,
@@ -11,7 +11,7 @@ import {
   getShelfItem, countedIssues, childIssues, physicalRuns, shelfStatusOfRun, isPhysicalRun,
   linkedRuns, combinedGroupProgress, linkCandidates, progressEntities,
   nextReads, recommendationsForRun, isFinishedRun
-} from './data.js?v=33';
+} from './data.js?v=34';
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -19,7 +19,7 @@ export function esc(value) {
 
 const LOGO_SRC = LOGO;
 const BUCKET_ART = { characters: BUCKET_CHARACTERS, universes: BUCKET_UNIVERSES, storylines: BUCKET_STORYLINES };
-const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=33';
+const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=34';
 function logoMark(cls = 'empty-logo') {
   return `<span class="${cls}" aria-hidden="true"><img src="${LOGO_SRC}" alt=""></span>`;
 }
@@ -47,7 +47,7 @@ export function coverBox(src, title, className = '', opts = {}) {
   const img = clean
     ? `<img class="cover-img" src="${esc(clean)}" alt="${esc(opts.alt || `Cover of ${title}`)}" loading="${loading}" decoding="async">`
     : '';
-  return `<div class="cover-box ${className} ${broken}">${img}<div class="cover-fallback" aria-hidden="true"><span class="cf-letter">${esc(initial)}</span><span class="cf-title">${esc(title)}</span></div>${ribbon}</div>`;
+  return `<div class="cover-box ${className} ${broken}">${img}<div class="cover-fallback" aria-hidden="true"><span class="cf-letter">${esc(initial)}</span>${opts.showTitle ? `<span class="cf-title">${esc(title)}</span>` : ''}</div>${ribbon}</div>`;
 }
 
 
@@ -1206,7 +1206,7 @@ function ratingWidget(value, runId) {
 
 function quickCoverPreview(ui, title) {
   const q = ui.quick || {};
-  return `<div class="quick-cover-preview" id="quick-cover-preview">${coverBox(q.coverData || '', q.prefillTitle || title || 'New cover', 'cover-md', { alt: 'Selected cover preview' })}<div><span class="field-hint">${q.coverData ? 'Cover ready on this device.' : 'No cover chosen — a typographic fallback keeps every card unbroken.'}</span><label class="btn btn-ghost btn-sm file-btn">${icon('image')} Choose cover<input type="file" accept="image/*" data-cover-input id="quick-cover-file"></label></div></div>`;
+  return `<div class="quick-cover-preview" id="quick-cover-preview">${coverBox(q.coverData || '', q.prefillTitle || title || 'New cover', 'cover-md', { alt: 'Selected cover preview', showTitle: true })}<div><span class="field-hint">${q.coverData ? 'Cover ready on this device.' : 'No cover chosen — a typographic fallback keeps every card unbroken.'}</span><label class="btn btn-ghost btn-sm file-btn">${icon('image')} Choose cover<input type="file" accept="image/*" data-cover-input id="quick-cover-file"></label></div></div>`;
 }
 
 export function quickAddHTML(state, ui) {
@@ -1310,6 +1310,23 @@ export function dataHTML(state, ui) {
         ${ui.storageError ? `<div class="form-error" role="alert">${icon('alert')} Storage is full or blocked, so the latest change may not persist after reload. Export a backup now.</div>` : ''}
         ${ui.loadError ? `<div class="form-error" role="alert">${icon('alert')} The saved data was unreadable, so the known snapshot opened. An unreadable copy was kept in local storage.</div>` : ''}
       </div>
+      <section class="data-section cover-search-section" aria-labelledby="covers-title">
+        <h3 class="drawer-label" id="covers-title">Covers</h3>
+        <p class="field-hint">Find missing covers by searching public cover sources. Existing covers are never replaced.</p>
+        <div class="data-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-action="find-missing-covers" ${ui.covers?.running ? 'disabled' : ''}>Find missing covers</button>
+          ${ui.covers?.running ? '<button type="button" class="btn btn-ghost btn-sm" data-action="cancel-cover-search">Cancel</button>' : ''}
+        </div>
+        <div role="status" aria-live="polite">${ui.covers?.progress ? `<p>${esc(ui.covers.progress)}</p>` : ''}
+          ${ui.covers?.report ? `<p>${esc(ui.covers.report)}</p>` : ''}
+        </div>
+        ${(ui.covers?.errors || []).map(e => `<p class="field-hint">${esc(e)}</p>`).join('')}
+        ${(ui.covers?.pending || []).map((p, i) => `<article class="cover-confirm">
+          <img src="${esc(p.candidate.cover)}" alt="" loading="lazy">
+          <div><strong>${esc(p.item.title)}</strong><p>${esc([p.candidate.title, p.candidate.years?.[0], p.candidate.publisher, p.candidate.source].filter(Boolean).join(' · '))}</p>
+          <button type="button" class="btn btn-primary btn-sm" data-action="cover-use" data-index="${i}">Use</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="cover-skip" data-index="${i}">Skip</button></div></article>`).join('')}
+      </section>
       <section class="data-section" aria-labelledby="baseline-title">
         <div class="section-head section-head-tight"><p class="eyebrow">Never lowered by a merge</p><h3 class="section-title section-title-sm" id="baseline-title">Legacy snapshot preserved</h3></div>
         <div class="baseline-grid">

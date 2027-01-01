@@ -1,14 +1,14 @@
 // Network-first offline shell for the blank tester.
-const CACHE = 'issue-one-tester-v33';
+const CACHE = 'issue-one-tester-v34';
 const SHELL = [
-  './', './index.html', './stitch-v33.css?v=33', './design-tokens.css?v=33', './styles.css?v=33',
-  './manifest.webmanifest?v=33', './assets/app-icon-full-bleed.jpg', './assets/issue-logo.png?v=33',
-  './assets/bg-archival-halftone-dark.svg?v=33', './assets/banner-archival-panels.svg?v=33',
-  './assets/tab-bar-5-icons-ivory.svg', './assets/icon-bell-vermilion-dot.svg?v=33',
-  './js/assets-data.js?v=33', './js/cover-catalog.js?v=33', './js/title-match.js?v=33',
-  './js/app.js?v=33',  './js/icons.js?v=33',
-  './js/scanner.js?v=33', './js/decode.js?v=33', './js/receipt.js?v=33', './js/lookup.js?v=33', './js/store.js?v=33', './js/templates.js?v=33',
-  './js/home.js?v=33', './js/panel-art.js?v=33', './js/hero-art.js?v=33', './js/cover-art.js?v=33', './js/reader.js?v=33', './js/panels.js?v=33', './js/backup.js?v=33', './js/data.js?v=33', './js/theme.js?v=33', './js/voice.js?v=33', './js/auto-import.js?v=33'
+  './', './index.html', './stitch-v34.css?v=34', './design-tokens.css?v=34', './styles.css?v=34',
+  './manifest.webmanifest?v=34', './assets/app-icon-full-bleed.jpg', './assets/issue-logo.png?v=34',
+  './assets/bg-archival-halftone-dark.svg?v=34', './assets/banner-archival-panels.svg?v=34',
+  './assets/tab-bar-5-icons-ivory.svg', './assets/icon-bell-vermilion-dot.svg?v=34',
+  './js/assets-data.js?v=34', './js/cover-catalog.js?v=34', './js/title-match.js?v=34',
+  './js/app.js?v=34',  './js/icons.js?v=34',
+  './js/scanner.js?v=34', './js/decode.js?v=34', './js/receipt.js?v=34', './js/lookup.js?v=34', './js/store.js?v=34', './js/templates.js?v=34',
+  './js/cover-search.js?v=34', './js/home.js?v=34', './js/panel-art.js?v=34', './js/hero-art.js?v=34', './js/cover-art.js?v=34', './js/reader.js?v=34', './js/panels.js?v=34', './js/backup.js?v=34', './js/data.js?v=34', './js/theme.js?v=34', './js/voice.js?v=34', './js/auto-import.js?v=34'
 ];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => Promise.all(SHELL.map(url => cache.add(url).catch(() => undefined)))).then(() => self.skipWaiting()));

@@ -1,17 +1,18 @@
-import {decodeBarcode, recognizeImage} from './decode.js?v=33';
-import {normalizeCode, parseCode} from './lookup.js?v=33';
-import * as D from './data.js?v=33';
-import * as T from './templates.js?v=33';
-import { mountReader, wireLibbyLinks, listBooks, applyReaderProgress } from './reader.js?v=33';
-import { Store } from './store.js?v=33';
-import { icon } from './icons.js?v=33';
-import { createDictation } from './voice.js?v=33';
-import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=33';
-import { applyRunAccent } from './theme.js?v=33';
-import { openAutoImport } from './auto-import.js?v=33';
-import { addPanels, updatePanel, removePanel, restorePanel, loadPanels, savePanels } from './panels.js?v=33';
-import { buildEnvelope, parseEnvelope, mergePanels, mergeReaderProgress, collectReaderProgress, savePendingProgress, LAST_BACKUP_KEY } from './backup.js?v=33';
-import { SEEDED_PANELS } from './panel-art.js?v=33';
+import {collectMissingCovers, searchCoverForItem} from './cover-search.js?v=34';
+import {decodeBarcode, recognizeImage} from './decode.js?v=34';
+import {normalizeCode, parseCode} from './lookup.js?v=34';
+import * as D from './data.js?v=34';
+import * as T from './templates.js?v=34';
+import { mountReader, wireLibbyLinks, listBooks, applyReaderProgress } from './reader.js?v=34';
+import { Store } from './store.js?v=34';
+import { icon } from './icons.js?v=34';
+import { createDictation } from './voice.js?v=34';
+import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=34';
+import { applyRunAccent } from './theme.js?v=34';
+import { openAutoImport } from './auto-import.js?v=34';
+import { addPanels, updatePanel, removePanel, restorePanel, loadPanels, savePanels } from './panels.js?v=34';
+import { buildEnvelope, parseEnvelope, mergePanels, mergeReaderProgress, collectReaderProgress, savePendingProgress, LAST_BACKUP_KEY } from './backup.js?v=34';
+import { SEEDED_PANELS } from './panel-art.js?v=34';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats', 'reader'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats', reader: 'Reader' };
@@ -27,6 +28,7 @@ const ui = {
   overlay: null,
   quick: { mode: 'run', prefill: {}, coverData: '', error: '', voiceStatus: '' },
   scan: { mode: 'cover', status: 'idle', message: '', busy: false },
+  covers: { running: false, pending: [], errors: [], progress: '', report: '' },
   data: { mergeText: '', mergePreview: null, error: '', rawRemote: null },
   search: { query: '' },
   catalog: { query: '', browse: 'character', filter: 'owned' },
@@ -167,7 +169,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=33', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=34', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
@@ -522,13 +524,84 @@ async function handleScanCapture(result, extraBarcode) {
   return processScanImage(result?.dataUrl, result?.mode || ui.scan.mode);
 }
 
+let coverJob = null;
+function refreshCoverSheet() {
+  if (ui.overlay?.type === 'data') renderOverlay();
+}
+async function checkAddedCovers(items) {
+  try {
+    let added = 0;
+    for (const item of items.slice(0, 50)) {
+      const result = await searchCoverForItem(item);
+      if (result.status === 'confident' && store.setCover(item.kind, item.id, result.candidate.cover)) added++;
+    }
+    if (added) showToast(items.length === 1 ? 'Cover found for ' + items[0].title : 'Found ' + added + ' covers.');
+  } catch (_) { /* Cover lookup must never interrupt adding. */ }
+}
+function checkNewCovers(previous) {
+  try {
+    const keys = new Set(previous.map(x => x.kind + ':' + x.id));
+    const fresh = collectMissingCovers(store.getState()).filter(x => !keys.has(x.kind + ':' + x.id));
+    if (fresh.length) void checkAddedCovers(fresh);
+  } catch (_) { /* optional lookup */ }
+}
+function checkAddedCover(kind, added) {
+  try {
+    if (!added || added.cover || added.coverKey) return;
+    const item = collectMissingCovers(store.getState()).find(x => x.kind === kind && x.id === added.id);
+    if (item) void checkAddedCovers([item]);
+  } catch (_) { /* optional lookup */ }
+}
+async function findMissingCovers() {
+  if (coverJob) return;
+  const all = collectMissingCovers(store.getState());
+  const items = all.slice(0, 50);
+  const job = {cancelled:false};
+  coverJob = job;
+  ui.covers = {running:true, pending:[], errors:[], progress:'', report:''};
+  const fills = [];
+  let notFound = 0, errors = 0;
+  try {
+    for (let i = 0; i < items.length && !job.cancelled; i++) {
+      const item = items[i];
+      ui.covers.progress = 'Searching… ' + (i+1) + '/' + items.length + ' — ' + item.title;
+      refreshCoverSheet();
+      try {
+        const result = await searchCoverForItem(item);
+        ui.covers.errors.push(...result.errors.map(e => item.title + ' — ' + e));
+        if (result.status === 'confident') fills.push({kind:item.kind,id:item.id,url:result.candidate.cover});
+        else if (result.status === 'confirm') ui.covers.pending.push({item,candidate:result.candidate});
+        else if (result.status === 'error') errors++;
+        else notFound++;
+      } catch (e) { errors++; ui.covers.errors.push(item.title + ' — ' + (e.message || 'Lookup failed')); }
+      if (i + 1 < items.length && !job.cancelled) await new Promise(r => setTimeout(r,250));
+    }
+  } finally {
+    let added = 0;
+    // Count only entries still empty at commit time.
+    const missing = new Set(collectMissingCovers(store.getState()).map(x => x.kind + ':' + x.id));
+    const applicable = fills.filter(x => missing.has(x.kind + ':' + x.id));
+    if (applicable.length && store.applyCovers(applicable)) added = applicable.length;
+    ui.covers.running = false;
+    ui.covers.progress = '';
+    ui.covers.report = (job.cancelled ? 'Cancelled. ' : '') + added + ' found & added · ' +
+      ui.covers.pending.length + ' needs confirmation · ' + notFound + ' not found · ' + errors + ' errors' +
+      (all.length > items.length ? ' · ' + (all.length-items.length) + ' beyond the 50-item limit' : '');
+    coverJob = null;
+    refreshCoverSheet();
+    showToast(ui.covers.report);
+  }
+}
+
 function addImportItems(items) {
+  const previous = collectMissingCovers(store.getState());
         for (const item of items) {
           const data = { title: item.title, creator: item.author || item.creator, publisher:item.publisher, category:item.category, cover: item.cover, barcode: item.upc, issueLabel:item.issueLabel, variant:item.variant, releaseDate:item.releaseDate, amount:item.amount, quantity:item.quantity, note: [item.series,item.issueLabel ? '#' + String(item.issueLabel).replace(/^#/, '') : '',item.variant,item.publisher,item.releaseDate,item.author || item.creator,item.volume ? 'Vol. ' + item.volume : ''].filter(Boolean).join(' · ') };
           if (item.dest === 'TBR') store.addShelf(data);
           else if (item.dest === 'Pull') store.addPull(data);
           else store.addRun(data);
         }
+        checkNewCovers(previous);
         showToast('Imported ' + items.length + ' candidate(s).');
 }
 
@@ -862,7 +935,9 @@ function applyMerge() {
   if (!ui.data.rawRemote) return;
   try {
     const envelope = ui.data.rawRemote && ui.data.rawRemote.library ? ui.data.rawRemote : parseEnvelope(ui.data.rawRemote);
+    const previousIds = new Set(collectMissingCovers(store.getState()).map(x => x.kind + ':' + x.id));
     const summary = store.mergeRemoteState(envelope.library);
+    checkNewCovers(collectMissingCovers(store.getState()).filter(x => previousIds.has(x.kind + ':' + x.id)));
     const panelMerge = mergePanels(loadPanels(), envelope.panels);
     if (panelMerge.added) savePanels(panelMerge.panels);
     if (envelope.readerProgress.length) {
@@ -1128,6 +1203,18 @@ async function handleClick(event) {
       ui.quick = { mode, prefill: nextPrefill, coverData: q.coverData || '', error: '', voiceStatus: q.voiceStatus || '' };
       renderOverlay();
       focusOverlay();
+      return;
+    }
+    case 'find-missing-covers': void findMissingCovers().catch(() => showToast('Cover search failed.')); return;
+    case 'cancel-cover-search': if (coverJob) coverJob.cancelled = true; return;
+    case 'cover-use': {
+      const i = Number(actionEl.dataset.index), p = ui.covers.pending[i];
+      if (p) { store.setCover(p.item.kind, p.item.id, p.candidate.cover); ui.covers.pending.splice(i,1); refreshCoverSheet(); }
+      return;
+    }
+    case 'cover-skip': {
+      const i = Number(actionEl.dataset.index);
+      if (ui.covers.pending[i]) { ui.covers.pending.splice(i,1); refreshCoverSheet(); }
       return;
     }
     case 'open-data': openData(); return;
@@ -1635,6 +1722,7 @@ function submitQuickAdd(form) {
       barcode
     });
     if (!added) { quickError('Could not add that run.'); return; }
+    checkAddedCover('run', added);
     closeQuick();
     showToast(`Added run: ${added.title}.`, 'Undo', () => { store.undo(); showToast('Undone.'); });
     return;
@@ -1666,6 +1754,7 @@ function submitQuickAdd(form) {
       barcode
     });
     if (!added) { quickError('Could not add that pull item.'); return; }
+    checkAddedCover('pull', added);
     if (remindFoc) ensureNotifyPermission().then((perm) => {
       if (perm === 'denied') showToast('Notifications are blocked — the in-app FOC banner still works.');
     });
@@ -1684,6 +1773,7 @@ function submitQuickAdd(form) {
       barcode
     });
     if (!added) { quickError('Could not add that shelf book.'); return; }
+    checkAddedCover('shelf', added);
     closeQuick();
     showToast(`Added to shelf: ${added.title}.`, 'Undo', () => { store.undo(); showToast('Undone.'); });
     return;
