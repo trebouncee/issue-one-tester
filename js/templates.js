@@ -1,8 +1,8 @@
-import { icon } from './icons.js?v=22';
-import { homeDashboard } from './home.js?v=30';
-import { resolveCover } from './cover-art.js?v=29';
-import { readerViewHTML, readLinksHTML } from './reader.js?v=25';
-import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=22';
+import { icon } from './icons.js?v=32';
+import { homeDashboard } from './home.js?v=32';
+import { resolveCover } from './cover-art.js?v=32';
+import { readerViewHTML, readLinksHTML } from './reader.js?v=32';
+import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=32';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,
   activeRuns, archivedRuns, runsByLane, nextMainRun, nextPlannedSequenceItem, sideLaneRuns,
@@ -11,7 +11,7 @@ import {
   getShelfItem, countedIssues, childIssues, physicalRuns, shelfStatusOfRun, isPhysicalRun,
   linkedRuns, combinedGroupProgress, linkCandidates, progressEntities,
   nextReads, recommendationsForRun, isFinishedRun
-} from './data.js?v=22';
+} from './data.js?v=32';
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -19,7 +19,7 @@ export function esc(value) {
 
 const LOGO_SRC = LOGO;
 const BUCKET_ART = { characters: BUCKET_CHARACTERS, universes: BUCKET_UNIVERSES, storylines: BUCKET_STORYLINES };
-const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=22';
+const BELL_SRC = './assets/icon-bell-vermilion-dot.svg?v=32';
 function logoMark(cls = 'empty-logo') {
   return `<span class="${cls}" aria-hidden="true"><img src="${LOGO_SRC}" alt=""></span>`;
 }
@@ -130,27 +130,21 @@ const MOBILE_TABS = [
 ];
 
 export function sidebarHTML(state, ui) {
-  return `<a class="brand" href="#home" aria-label="Issue One home"><span class="brand-mark" aria-hidden="true"><img class="brand-logo" src="${LOGO_SRC}" alt=""></span><span class="brand-text"><span class="brand-name">Issue One</span><span class="brand-sub">Reading-order tracker</span></span></a>
+  return `<a class="brand" href="#home" aria-label="Issue One home"><span class="brand-mark" aria-hidden="true"><img class="brand-logo" src="${LOGO_SRC}" alt=""></span><span class="brand-name comic-wordmark">ISSUE ONE</span></a>
   <nav class="rail-nav" aria-label="Primary">
-    ${NAV.map((n) => {
-      const count = navCount(state, n.key);
-      const showCount = ['runs', 'pull', 'shelf'].includes(n.key);
-      return `<a class="nav-item ${ui.route === n.key ? 'is-active' : ''}" href="#${n.key}" ${ui.route === n.key ? 'aria-current="page"' : ''}>${icon(n.icon)}<span class="nav-label">${n.label}</span>${showCount ? `<span class="nav-count">${count}</span>` : ''}</a>`;
-    }).join('')}
+    ${NAV.map(n => `<a class="nav-item ${ui.route === n.key ? 'is-active' : ''}" href="#${n.key}" ${ui.route === n.key ? 'aria-current="page"' : ''}>${n.label}</a>`).join('')}
   </nav>
-  <div class="rail-tools">
-    <p class="rail-label">Tools</p>
-    <a class="rail-tool" href="#reader">${icon('library')}<span>Reader</span></a>
-    <a class="rail-tool" href="#stats">${icon('stats')}<span>Stats</span></a>
-    <button type="button" class="rail-tool" data-action="open-quick">${icon('plus')}<span>Quick add</span></button>
-    <button type="button" class="rail-tool" data-action="open-scan">${icon('scan')}<span>Scan to add</span></button>
-    <button type="button" class="rail-tool" data-action="open-notifications">${bellMark()}<span>Notifications</span></button>
-    <button type="button" class="rail-tool" data-action="open-data">${icon('sync')}<span>Data &amp; sync</span></button>
-  </div>
-  <div class="rail-foot">
-    <span class="signal-dot" aria-hidden="true"></span>
-    <span>Local-first · saves on this device</span>
-    <span class="rail-foot-small">Reading order: ${state.runs.length} run${state.runs.length === 1 ? '' : 's'} / ${state.runs.reduce((sum, r) => sum + (r.issues?.length || 0), 0)} rows</span>
+  <div class="desktop-actions">
+    <button type="button" class="icon-btn" data-action="header-search" aria-label="Search">${icon('search')}</button>
+    <details class="tools-menu"><summary aria-label="App tools">Tools</summary>
+    <div class="tools-menu-items">
+      <a href="#reader">${icon('library')} Reader</a>
+      <a href="#stats">${icon('stats')} Stats</a>
+      <button type="button" data-action="open-quick">${icon('plus')} Quick add</button>
+      <button type="button" data-action="open-scan">${icon('scan')} Scan to add</button>
+      <button type="button" data-action="open-notifications">${bellMark()} Notifications</button>
+      <button type="button" data-action="open-data">${icon('sync')} Data &amp; sync</button>
+    </div></details>
   </div>`;
 }
 
@@ -158,6 +152,7 @@ export function topbarHTML(state, ui) {
   const onSearch = ui.route === 'search';
   return `<a class="header-book" href="#home" aria-label="Issue One home">${logoMark('header-logo')}</a>
   <a class="header-brand" href="#home" aria-label="Issue One home"><span class="comic-wordmark" aria-hidden="true"><span>ISSUE</span><b>ONE</b></span></a>
+  <button type="button" class="mobile-tools" data-action="open-data" aria-label="Data and backup">Data</button>
   <button type="button" class="icon-btn header-btn header-search ${onSearch ? 'is-active' : ''}" data-action="header-search" aria-label="Search" ${onSearch ? 'aria-current="page"' : ''}>${icon('search')}</button>`;
 }
 
@@ -585,10 +580,12 @@ export function pullViewHTML(state, ui) {
     <header class="view-head">
       <div><p class="eyebrow">${esc(store.name)}${store.city ? ` · ${esc(store.city)}` : ''}</p><h1 id="pull-title" class="display-xl">Pull List</h1></div>
       <div class="view-actions">
+        <button type="button" class="btn btn-ghost btn-sm" data-action="stage-all">Stage all</button>
         ${archived.length ? `<button type="button" class="btn btn-ghost btn-sm" data-action="toggle-pull-archive">${ui.showArchivedPull ? 'Show active' : `Archived (${archived.length})`}</button>` : ''}
         <button type="button" class="btn btn-primary btn-sm" data-action="open-quick" data-quick-mode="pull">${icon('plus')} Add pull</button>
       </div>
     </header>
+    ${ui.stagedPull?.size ? `<p class="field-hint" role="status">${ui.stagedPull.size} items staged for preorder review on this session.</p>` : ''}
     <div class="pull-ledger">
       <div class="pull-stat"><span class="pull-stat-num">${summary.total}</span><span class="pull-stat-label">active items</span></div>
       <div class="pull-stat"><span class="pull-stat-num">${summary.nextRelease ? esc(formatDate(summary.nextRelease.releaseDate)) : '—'}</span><span class="pull-stat-label">${summary.nextRelease ? `next · ${esc(summary.nextRelease.title)} ${esc(summary.nextRelease.issueLabel)}` : 'next date not recorded'}</span></div>
@@ -677,7 +674,7 @@ export function shelfViewHTML(state, ui) {
     <header class="view-head">
       <div><p class="eyebrow">Physical TBR</p><h1 id="shelf-title" class="display-xl">TBR</h1></div>
       <div class="view-actions">
-        <button type="button" class="btn btn-ghost btn-sm" data-action="open-scan" data-scan-mode="spine">${icon('scan')} Scan spine</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="open-scan" data-scan-mode="spine">${icon('scan')} Add by scan</button>
         <button type="button" class="btn btn-primary btn-sm" data-action="open-quick" data-quick-mode="shelf">${icon('plus')} Add book</button>
       </div>
     </header>
@@ -1037,6 +1034,7 @@ export function searchViewHTML(state, ui) {
     <div class="search-hero">
       <button type="button" class="btn btn-ghost" data-action="open-auto-import">${icon('scan')} Photo import</button>
       <label class="search-box search-box-lg">${icon('search')}<span class="sr-only">Search characters, universes, storylines, pull list and TBR</span><input id="search-input" type="search" placeholder="Search characters, universes, storylines" value="${esc(query)}" autocomplete="off"></label>
+      <button type="button" class="icon-btn search-mic" data-action="dictate-search" aria-label="Voice search">${icon('mic')}</button>
       ${query ? `<button type="button" class="btn btn-ghost btn-sm search-clear" data-action="search-clear">${icon('x')} Clear</button>` : ''}
     </div>
     ${hasQuery ? `<div class="view-actions"><button type="button" class="btn btn-ghost" data-action="open-search-lookup">${icon('search')} Look up online</button></div>` : ''}
@@ -1047,11 +1045,23 @@ export function searchViewHTML(state, ui) {
       <p>Search covers your own reading order — characters, universes and storylines in what you track. Add your first run to begin; the catalog is secondary.</p>
       <div class="empty-actions"><button type="button" class="btn btn-primary" data-action="open-quick">${icon('plus')} Add a run</button></div>
     </div>` : ''}
-    <div class="bucket-grid">
-      ${charactersBucket}
-      ${universesBucket}
-      ${storylinesBucket}
-    </div>
+    ${!hasQuery ? `<section class="search-browse" aria-label="Browse by"><p class="eyebrow">Browse by</p>
+      <div class="stitch-buckets">${[
+        ['Series','library'],['Issues','pull'],['Characters','home'],['Storylines','bookOpen'],['Creators','search']
+      ].map(([label, symbol]) => `<button type="button" class="stitch-bucket" data-action="search-bucket" data-value="${label}">${icon(symbol)}<strong>${label}</strong><span>Browse your catalog ›</span></button>`).join('')}</div>
+    </section>` : ''}
+    ${!hasQuery && ui.search?.bucket ? (() => {
+      const kind = ui.search.bucket;
+      const values = kind === 'Series' ? runs.map(r => r.title)
+        : kind === 'Issues' ? runs.flatMap(r => (r.issues || []).map(i => r.title + ' ' + issueLabel(i)))
+        : kind === 'Creators' ? runs.flatMap(r => String(r.creator || '').split(/[,·]/).map(x => x.trim()))
+        : kind === 'Characters' ? runs.flatMap(r => Array.isArray(r.tags) ? r.tags : [])
+        : runs.flatMap(r => Array.isArray(r.tags) ? r.tags : []);
+      const unique = [...new Set(values.filter(Boolean))].slice(0, 24);
+      return `<section class="bucket-card"><h2>${esc(kind)}</h2><div class="bucket-results">${unique.map(value =>
+        `<button type="button" class="btn btn-ghost" data-action="search-query" data-value="${esc(value)}">${esc(value)}</button>`).join('') || '<p class="bucket-empty">Nothing saved here yet.</p>'}</div></section>`;
+    })() : ''}
+    ${hasQuery ? `<div class="bucket-grid">${charactersBucket}${universesBucket}${storylinesBucket}</div>` : ''}
     ${pullExtraRows.length ? `<section class="search-extra" aria-labelledby="search-extra-title">
       <div class="section-head section-head-tight"><p class="eyebrow">Also matching</p><h2 class="section-title section-title-sm" id="search-extra-title">In your Pull &amp; TBR</h2></div>
       <div class="bucket-results search-extra-list">${pullExtraRows.join('')}</div>

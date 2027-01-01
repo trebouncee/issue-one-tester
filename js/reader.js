@@ -2,7 +2,7 @@
 // CBZ (ZIP of page images), PDF (browser viewer), EPUB (spine chapters).
 // No uploads to a server, no DRM circumvention: encrypted/DRM files are refused.
 
-import { bookKeyOf, PENDING_PROGRESS_KEY } from './backup.js?v=31';
+import { bookKeyOf, PENDING_PROGRESS_KEY } from './backup.js?v=32';
 const DB_NAME = 'issue-one-reader-v1';
 const STORE = 'books';
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
@@ -379,6 +379,7 @@ async function openBook(id) {
       <button type="button" class="btn btn-ghost btn-sm" data-reader-close>← Library</button>
       <div class="reader-bar-title"><strong>${escHtml(book.title)}</strong><span data-reader-page-label></span></div>
       <span class="reader-format">${escHtml(book.format.toUpperCase())}</span>
+      <details class="reader-external"><summary>Open in</summary>${readLinksHTML(book.title)}</details>
     </header>
     <div class="reader-stage" data-reader-stage></div>
     <footer class="reader-controls">

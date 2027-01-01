@@ -74,5 +74,5 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 assert.ok(read('../js/home.js').includes('Now with a reader for files you own'));
 assert.ok(read('../js/templates.js').includes('readLinksHTML(run.title)'));
 assert.ok(read('../js/app.js').includes("'reader'"));
-assert.ok(read('../sw.js').includes('./js/reader.js?v=25'));
-console.log('v25 reader: CBZ zip/pages, EPUB spine, PDF count, deep links and wiring passed.');
+assert.ok(read('../sw.js').includes('./js/reader.js?v=32'));
+console.log('v24 reader: CBZ zip/pages, EPUB spine, PDF count, deep links and wiring passed.');

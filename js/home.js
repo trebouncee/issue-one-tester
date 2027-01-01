@@ -1,9 +1,9 @@
-import * as D from './data.js?v=22';
-import { icon } from './icons.js?v=22';
-import { loadPanels } from './panels.js?v=26';
-import { HERO_FALLBACK_ART } from './hero-art.js?v=27.1';
-import { resolveCover } from './cover-art.js?v=29';
-import { SEEDED_PANELS } from './panel-art.js?v=30';
+import * as D from './data.js?v=32';
+import { icon } from './icons.js?v=32';
+import { loadPanels } from './panels.js?v=32';
+import { HERO_FALLBACK_ART } from './hero-art.js?v=32';
+import { resolveCover } from './cover-art.js?v=32';
+import { SEEDED_PANELS } from './panel-art.js?v=32';
 
 // E Clean Home (v27 D Triptych Panels hero): dynamic comic strips + E Catalog/Library +
 // one Favorite Panels slideshow. No rail, no feed clutter,
@@ -12,7 +12,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
   const runs = state.runs.filter(r => !r.archived);
   const pulls = state.pullItems.filter(p => !p.archived);
   const shelfItems = state.physicalTbr.items || [];
-  const shelf = [...D.physicalRuns(state, false).map(run => ({ run, title: run.title, cover: run.cover })),
+  const shelf = [...D.physicalRuns(state).map(run => ({ run, title: run.title, cover: run.cover })),
     ...shelfItems.map(item => ({ item, title: item.title, cover: item.cover }))];
   const tbrCount = shelf.length + (state.physicalTbr.legacyCount || 0);
   const empty = !runs.length && !pulls.length && !tbrCount;
@@ -94,7 +94,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
       + '<div class="ec-hero-bottom"><h1 id="home-title" class="ec-hero-title">Your next issue will live here</h1>'
       + '<p class="ec-hero-creator">Add a comic and Issue One surfaces what to read next.</p>'
       + '<div class="ec-hero-latest"><span>Latest read</span><strong>Nothing yet</strong><small>0/0 done</small></div>'
-      + '<div class="ec-hero-actions"><button type="button" class="ec-continue" data-action="open-quick">Add your first comic ›</button></div>'
+      + '<div class="ec-hero-actions"><button type="button" class="home-primary" data-action="open-quick">Add your first comic ›</button></div>'
       + '</div></div></article>';
   }
 
@@ -155,6 +155,7 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
         const inner = '<span class="ec-cover-wrap">' + coverBox(it.cover, it.title, 'ec-cover', { coverKey: it.coverKey })
           + '<span class="ec-cover-label">' + esc(it.label) + '</span><span class="ec-badge ec-badge-' + it.badge.toLowerCase() + '">' + it.badge + '</span></span>'
           + '<span class="ec-item-title">' + esc(it.title) + '</span>'
+          + (it.creator ? '<span class="ec-item-creator">' + esc(it.creator) + '</span>' : '')
           + '<span class="ec-progress"><i style="width:' + Math.max(0, Math.min(100, it.percent || 0)) + '%"></i></span>';
         return it.kind === 'run'
           ? '<button type="button" class="ec-item" data-action="open-run" data-run="' + esc(it.id) + '">' + inner + '</button>'

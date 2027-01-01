@@ -1,17 +1,17 @@
-import {decodeBarcode, recognizeImage} from './decode.js?v=22';
-import {normalizeCode, parseCode} from './lookup.js?v=22';
-import * as D from './data.js?v=22';
-import * as T from './templates.js?v=31';
-import { mountReader, wireLibbyLinks, listBooks, applyReaderProgress } from './reader.js?v=31';
-import { Store } from './store.js?v=22';
-import { icon } from './icons.js?v=22';
-import { createDictation } from './voice.js?v=22';
-import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=22';
-import { applyRunAccent } from './theme.js?v=22';
-import { openAutoImport } from './auto-import.js?v=22';
-import { addPanels, updatePanel, removePanel, restorePanel, loadPanels, savePanels } from './panels.js?v=26';
-import { buildEnvelope, parseEnvelope, mergePanels, mergeReaderProgress, collectReaderProgress, savePendingProgress, LAST_BACKUP_KEY } from './backup.js?v=31';
-import { SEEDED_PANELS } from './panel-art.js?v=30';
+import {decodeBarcode, recognizeImage} from './decode.js?v=32';
+import {normalizeCode, parseCode} from './lookup.js?v=32';
+import * as D from './data.js?v=32';
+import * as T from './templates.js?v=32';
+import { mountReader, wireLibbyLinks, listBooks, applyReaderProgress } from './reader.js?v=32';
+import { Store } from './store.js?v=32';
+import { icon } from './icons.js?v=32';
+import { createDictation } from './voice.js?v=32';
+import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=32';
+import { applyRunAccent } from './theme.js?v=32';
+import { openAutoImport } from './auto-import.js?v=32';
+import { addPanels, updatePanel, removePanel, restorePanel, loadPanels, savePanels } from './panels.js?v=32';
+import { buildEnvelope, parseEnvelope, mergePanels, mergeReaderProgress, collectReaderProgress, savePendingProgress, LAST_BACKUP_KEY } from './backup.js?v=32';
+import { SEEDED_PANELS } from './panel-art.js?v=32';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats', 'reader'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats', reader: 'Reader' };
@@ -167,7 +167,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=29', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=32', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
@@ -1320,6 +1320,20 @@ async function handleClick(event) {
     case 'filter-lane': ui.filters.lane = actionEl.dataset.value || 'all'; render(); return;
     case 'clear-filters': ui.filters = { category: 'all', lane: 'all', query: '' }; render(); return;
     case 'search-query': ui.search.query = actionEl.dataset.value || ''; render(); return;
+    case 'search-bucket': ui.search.bucket = actionEl.dataset.value; render(); return;
+    case 'stage-all': {
+      const items = store.getState().pullItems.filter(p => !p.archived && p.status !== 'preordered');
+      ui.stagedPull = new Set(items.map(p => p.id));
+      showToast(items.length ? items.length + ' pull items staged for review.' : 'No active pull items to stage.');
+      render(); return;
+    }
+    case 'dictate-search': {
+      const voice = createDictation({
+        onFinal: text => { ui.search.query = text; voice.destroy(); render(); },
+        onState: (state, detail) => { if (state === 'listening') showToast('Listening…'); else if (state === 'error' || state === 'unsupported') showToast(detail || 'Voice input unavailable.'); }
+      });
+      voice.start(); return;
+    }
     case 'search-clear': ui.search.query = ''; ui.refocus = 'search-input'; render(); return;
     case 'search-universe': {
       const category = actionEl.dataset.value || '';

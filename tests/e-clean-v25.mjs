@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const home = read('../js/home.js'); const app = read('../js/app.js'); const styles = read('../styles.css');
-for (const s of ['NEXT ISSUE','Latest read','Continue','Catalog','Search runs, issues, creators','Character','Universe','Storyline','Creator','Owned','Pull','TBR','Read','Favorite Panels','Open panel space','FAVORITE PANEL','tap to open','Panel space coming soon','Know what to read next.','0 / 0 / 0']) assert.ok(home.includes(s), 'home missing '+s);
+for (const s of ['NEXT ISSUE','Latest read','Continue','Catalog','Search runs, issues, creators','Character','Universe','Storyline','Creator','Owned','Pull','TBR','Read','Favorite Panels','Open panel space','FAVORITE PANEL','tap to open','Upload panels','Know what to read next.','0 / 0 / 0']) assert.ok(home.includes(s), 'home missing '+s);
 assert.ok(!home.includes('Your Feed'), 'Your Feed must not return');
 assert.ok(!home.includes('home-rail'), 'reading-order rail removed');
 for (const s of ['catalog-browse','catalog-filter','panel-prev','panel-next','panel-dot','panel-open','panel-close','catalog-search']) assert.ok(app.includes(s), 'app missing '+s);
