@@ -1,11 +1,30 @@
-import {parseReceipt} from './receipt.js?v=18';
-import {decodeBarcode, recognizeImage} from './decode.js?v=18';
-import {normalizeCode, parseCode} from './lookup.js?v=18';
-import { lookupBarcodeOnline } from './scanner.js?v=18';
+import {parseReceipt} from './receipt.js?v=19';
+import {decodeBarcode, recognizeImage} from './decode.js?v=19';
+import {normalizeCode, parseCode} from './lookup.js?v=19';
+import { lookupBarcodeOnline } from './scanner.js?v=19';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const sameTitle=(a,b)=>Boolean(norm(a)) && norm(a)===norm(b);
+export function titleSimilarity(a,b) {
+  const x=norm(a),y=norm(b); if(!x||!y)return 0;
+  let prev=Array.from({length:y.length+1},(_,i)=>i);
+  for(let i=1;i<=x.length;i++){const row=[i];for(let j=1;j<=y.length;j++)row[j]=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(x[i-1]===y[j-1]?0:1));prev=row;}
+  return 1-prev[y.length]/Math.max(x.length,y.length);
+}
+const sameTitle=(a,b)=>titleSimilarity(a,b)>=0.88;
+export function completeness(q) {
+  const missing=['title','issueLabel','publisher','author','cover','releaseDate','amount','series','characters','storyline'].filter(k=>!q[k] && !(k==='author'&&q.creator) && !(k==='amount'&&q.coverPrice));
+  return {percent:Math.round((10-missing.length)*10),missing};
+}
+function spineViews(part) {
+  return [0,Math.PI].map(angle=>{
+    const c=document.createElement('canvas'),scale=Math.min(3,Math.max(1,100/part.height));
+    c.width=Math.round(part.width*scale);c.height=Math.round(part.height*scale);
+    const ctx=c.getContext('2d');ctx.filter='grayscale(1) contrast(1.7)';
+    if(angle){ctx.translate(c.width,c.height);ctx.rotate(angle);}
+    ctx.drawImage(part,0,0,c.width,c.height);return c;
+  });
+}
 
 export function detectSplits(imageData, width, height) {
   const data = imageData.data, scores = new Float64Array(width);
@@ -18,12 +37,12 @@ export function detectSplits(imageData, width, height) {
     }
     scores[x]=sum;
   }
-  const min=Math.max(12,Math.round(width/45));
+  const min=Math.max(12,Math.round(width/90));
   const ranked=Array.from(scores,(v,x)=>({v,x})).filter(a=>a.x>min && a.x<width-min && a.v>=scores[a.x-1] && a.v>=scores[a.x+1]).sort((a,b)=>b.v-a.v);
   const selected=[0,width];
   const average=scores.reduce((a,b)=>a+b,0)/width;
   for (const {v,x} of ranked) {
-    if (v<average*1.7 || selected.length>=31) break;
+    if (v<average*1.35 || selected.length>=81) break;
     if (selected.every(y=>Math.abs(y-x)>=min)) selected.push(x);
   }
   return selected.sort((a,b)=>a-b).slice(1,-1).map(x=>x/width);
@@ -117,6 +136,8 @@ export function openAutoImport(onAdd) {
       queue.map(q=>'<article class="import-card" data-id="'+q.id+'">'+
         (q.cover?'<img class="import-cover" src="'+esc(q.cover)+'" alt="Cover preview">':'')+
         '<p>'+esc(q.lookupStatus||('Reading confidence '+q.confidence+'%'))+' '+(duplicate(q)?' · Possible duplicate':'')+' · '+esc(q.decision||'Pending')+'</p>'+
+        '<p>Details '+completeness(q).percent+'% · Missing: '+esc(completeness(q).missing.join(', ')||'none')+'</p>'+
+        (q.raw?'<p>OCR: '+esc(q.raw)+' · Match confidence: '+esc(q.matchConfidence||0)+'%</p>':'')+
         '<label>Title<input data-field="title" value="'+esc(q.title)+'"></label>'+
         '<label>Author<input data-field="author" value="'+esc(q.author)+'"></label>'+
         '<label>Issue #<input data-field="issueLabel" value="'+esc(q.issueLabel)+'"></label>'+
@@ -234,15 +255,24 @@ export function openAutoImport(onAdd) {
           let code='';
           try {code=await decodeBarcode(part);} catch {}
           if(code) result={text:code,confidence:95};
-          else result={text:await recognizeImage(part),confidence:65};
+          else {
+            const readings=[];
+            for(const view of spineViews(part)) {
+              const text=await recognizeImage(view);
+              readings.push(text);
+            }
+            readings.sort((a,b)=>(b.match(/[a-z]{3,}/gi)||[]).length-(a.match(/[a-z]{3,}/gi)||[]).length);
+            result={text:readings[0]||'',confidence:65};
+          }
         } catch { message='OCR unavailable. Enter details manually.'; }
         const candidate=parseCandidate(result.text,result.confidence);
         const upc=normalizeCode(result.text) || String(result.text||'').match(/\b(?:\d{17}|\d{13}|\d{12})\b/)?.[0]||'';
         if(mode==='upc' && upc) candidate.title='';
-        const item={...candidate,upc,segment:part,...(upc?parseCode(upc):{})};
+        const item={...candidate,raw:result.text,upc,segment:part,...(upc?parseCode(upc):{})};
         if(candidate.title || upc){
           const hit=await lookupCandidate(candidate.title,upc);
-          if(hit) Object.assign(item,{...hit,title:hit.title||candidate.title,author:hit.author||hit.creator||candidate.author});
+          if(hit) Object.assign(item,{...hit,title:hit.title||candidate.title,author:hit.author||hit.creator||candidate.author,matchConfidence:Math.round(titleSimilarity(candidate.title,hit.title)*100)});
+          else if(!upc) {item.title='';item.lookupStatus='No confident match. Edit the title or retry.';}
         }
         addCandidate(item);
       }

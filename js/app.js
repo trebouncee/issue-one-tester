@@ -1,13 +1,13 @@
-import {decodeBarcode, recognizeImage} from './decode.js?v=18';
-import {normalizeCode, parseCode} from './lookup.js?v=18';
-import * as D from './data.js?v=18';
-import * as T from './templates.js?v=18';
-import { Store } from './store.js?v=18';
-import { icon } from './icons.js?v=18';
-import { createDictation } from './voice.js?v=18';
-import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=18';
-import { applyRunAccent } from './theme.js?v=18';
-import { openAutoImport } from './auto-import.js?v=18';
+import {decodeBarcode, recognizeImage} from './decode.js?v=19';
+import {normalizeCode, parseCode} from './lookup.js?v=19';
+import * as D from './data.js?v=19';
+import * as T from './templates.js?v=19';
+import { Store } from './store.js?v=19';
+import { icon } from './icons.js?v=19';
+import { createDictation } from './voice.js?v=19';
+import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=19';
+import { applyRunAccent } from './theme.js?v=19';
+import { openAutoImport } from './auto-import.js?v=19';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats' };
@@ -128,7 +128,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=18', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=19', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });

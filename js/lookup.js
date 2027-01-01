@@ -24,7 +24,7 @@ export function parseCode(value) {
 export function mergeDetails(local, matches) {
   const out={...local};
   for(const match of matches.filter(Boolean)) {
-    for(const key of ['title','creator','cover','publisher','issueLabel','variant','releaseDate']) {
+    for(const key of ['title','creator','cover','publisher','issueLabel','variant','releaseDate','volume','series','characters','storyline','coverPrice']) {
       if(!out[key] && typeof match[key]==='string' && match[key].trim()) out[key]=match[key].trim();
     }
   }
@@ -35,11 +35,11 @@ export function parseSource(source,data) {
   if(!data) return null;
   if(source==='upc') {
     const i=data.items?.[0]; if(!i?.title) return null;
-    return {title:i.title, publisher:i.brand||'',cover:i.images?.[0]||''};
+    return {title:i.title, publisher:i.brand||'',cover:i.images?.[0]||'',creator:i.author||'',series:i.series||'',volume:i.volume||'',releaseDate:i.releaseDate||'',coverPrice:i.coverPrice||'',characters:i.characters||'',storyline:i.storyline||''};
   }
   if(source==='google') {
     const v=data.items?.[0]?.volumeInfo; if(!v?.title) return null;
-    return {title:v.title,creator:(v.authors||[]).join(', '),publisher:v.publisher||'',releaseDate:/^\d{4}-\d\d-\d\d$/.test(v.publishedDate||'')?v.publishedDate:'',cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:')};
+    return {title:v.title,creator:(v.authors||[]).join(', '),publisher:v.publisher||'',releaseDate:/^\d{4}-\d\d-\d\d$/.test(v.publishedDate||'')?v.publishedDate:'',cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:'),series:v.series||'',volume:v.volume||''};
   }
   if(source==='openlibrary') {
     const v=data; if(!v.title) return null;
