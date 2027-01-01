@@ -1,7 +1,8 @@
 import * as D from './data.js?v=22';
 import { icon } from './icons.js?v=22';
+import { loadPanels } from './panels.js?v=26';
 
-// E Clean Home (v25): B Cover-Forward Cinema hero + E Catalog/Library +
+// E Clean Home (v26 panel upload): B Cover-Forward Cinema hero + E Catalog/Library +
 // one Favorite Panels slideshow. No rail, no feed clutter,
 // no extra bottom sections. Lots of black breathing room.
 export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
@@ -131,39 +132,56 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
     + '<a class="ec-next-up" href="#runs">Next up ›</a></div>'
     + grid + '</section>';
 
-  // ---- Favorite Panels slideshow ----
+  // ---- Favorite Panels slideshow (user uploads first) ----
+  const userPanels = loadPanels();
   const art = [...runs, ...pulls, ...shelfItems].filter(x => x.cover).slice(0, 9);
-  const slides = art.length
+  const slides = userPanels.length
+    ? userPanels.map(panel => ({ panel, caption: panel.caption || 'Favorite panel', source: panel.tag || 'Your panel · saved on this device' }))
+    : art.length
     ? [0, 1, 2].map(i => {
         const trio = [art[(i * 3) % art.length], art[(i * 3 + 1) % art.length], art[(i * 3 + 2) % art.length]];
         return { trio, caption: '“Favorite panel”', source: trio[0].title };
       })
     : [
-        { trio: [], caption: '“Hope rises.”', source: 'Your favorite panels will live here', tone: 'ec-tone-a' },
-        { trio: [], caption: 'Save the panels that hit.', source: 'Panel space coming soon', tone: 'ec-tone-b' },
-        { trio: [], caption: 'Tap to open your panel space.', source: 'Placeholder — no panels saved yet', tone: 'ec-tone-c' }
+        { trio: [], caption: '“Hope rises.”', source: 'Upload your favorite panels', tone: 'ec-tone-a' },
+        { trio: [], caption: 'Save the panels that hit.', source: 'Your panels stay on this device', tone: 'ec-tone-b' },
+        { trio: [], caption: 'Tap to open your panel space.', source: 'Add a panel image to start', tone: 'ec-tone-c' }
       ];
   const idx = ((ui.panelIndex || 0) % slides.length + slides.length) % slides.length;
   const slide = slides[idx];
-  const triptych = slide.trio.length
+  const triptych = slide.panel
+    ? '<div class="ec-panel-photo"><img src="' + esc(slide.panel.image) + '" alt="' + esc(slide.caption) + '"></div>'
+    : slide.trio.length
     ? '<div class="ec-triptych">' + slide.trio.map(x => coverBox(x.cover, x.title, 'ec-panel-art')).join('') + '</div>'
     : '<div class="ec-triptych ec-triptych-empty ' + (slide.tone || '') + '" aria-hidden="true"><span></span><span></span><span></span></div>';
   const panels = '<section class="ec-panels" aria-label="Favorite Panels">'
-    + '<div class="ec-section-head"><h2>Favorite Panels</h2><button type="button" class="ec-open-panels" data-action="panel-open">Open panel space ›</button></div>'
+    + '<div class="ec-section-head"><h2>Favorite Panels</h2><button type="button" class="ec-open-panels" data-action="panel-open">' + (userPanels.length ? 'Manage panels ›' : 'Add panels ›') + '</button></div>'
     + '<div class="ec-slideshow">'
     + '<button type="button" class="ec-slide-main" data-action="panel-open" aria-label="Open panel space">' + triptych
-    + '<span class="ec-panel-tag">FAVORITE PANEL</span>'
+    + '<span class="ec-panel-tag">' + esc(slide.panel && slide.panel.tag ? slide.panel.tag.toUpperCase() : 'FAVORITE PANEL') + '</span>'
     + '<span class="ec-panel-caption"><strong>' + esc(slide.caption) + '</strong><small>' + esc(slide.source) + ' · tap to open</small></span></button>'
     + '<button type="button" class="ec-arrow ec-arrow-prev" data-action="panel-prev" aria-label="Previous panel">‹</button>'
     + '<button type="button" class="ec-arrow ec-arrow-next" data-action="panel-next" aria-label="Next panel">›</button>'
     + '<div class="ec-dots">' + slides.map((_, i) =>
         '<button type="button" class="ec-dot' + (i === idx ? ' is-active' : '') + '" data-action="panel-dot" data-value="' + i + '" aria-label="Panel ' + (i + 1) + '"></button>').join('') + '</div>'
-    + '</div><p class="ec-panels-note">Slideshow on Home · tap opens your panel space</p></section>';
+    + '</div><p class="ec-panels-note">' + (userPanels.length ? userPanels.length + ' panel' + (userPanels.length === 1 ? '' : 's') + ' saved on this device' : 'Slideshow on Home · tap to upload your panels') + '</p></section>';
 
+  const panelList = userPanels.length
+    ? '<div class="ec-panel-list">' + userPanels.map(panel =>
+        '<article class="ec-panel-card"><img src="' + esc(panel.image) + '" alt="' + esc(panel.caption || 'Favorite panel') + '">'
+        + '<label>Caption<input id="panel-caption-' + esc(panel.id) + '" value="' + esc(panel.caption) + '" maxlength="140" placeholder="Why this panel hits"></label>'
+        + '<label>Tag<input id="panel-tag-' + esc(panel.id) + '" value="' + esc(panel.tag) + '" maxlength="40" placeholder="e.g. Hope Summers"></label>'
+        + '<div class="ec-panel-card-actions"><button type="button" class="home-outline" data-action="panel-save" data-id="' + esc(panel.id) + '">Save</button>'
+        + '<button type="button" class="ec-panel-delete" data-action="panel-delete" data-id="' + esc(panel.id) + '">Delete</button></div></article>').join('') + '</div>'
+    : '<p class="ec-empty">No panels yet — upload the first one below.</p>';
   const placeholder = ui.panelOpen
     ? '<div class="ec-panel-sheet" role="dialog" aria-modal="true" aria-label="Panel space">'
-      + '<div class="ec-panel-sheet-card"><p class="home-kicker">Favorite Panels</p><h2>Panel space coming soon</h2>'
-      + '<p>Your favorite panels will live here. This is a placeholder — panel saving isn\'t built yet, and nothing has been saved.</p>'
+      + '<div class="ec-panel-sheet-card ec-panel-space"><p class="home-kicker">Favorite Panels</p><h2>Your panel space</h2>'
+      + '<p>Upload panel images you saved. They stay on this device and join the Home slideshow.</p>'
+      + '<div class="ec-panel-upload"><label>Caption for new panels<input id="panel-new-caption" maxlength="140" placeholder="Caption (optional)"></label>'
+      + '<label>Tag<input id="panel-new-tag" maxlength="40" placeholder="Tag (optional)"></label>'
+      + '<label class="home-primary ec-panel-file">Upload panels<input type="file" accept="image/*" multiple data-panel-input hidden></label></div>'
+      + panelList
       + '<button type="button" class="home-primary" data-action="panel-close">Back to Home</button></div></div>'
     : '';
 

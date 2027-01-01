@@ -1,14 +1,15 @@
 import {decodeBarcode, recognizeImage} from './decode.js?v=22';
 import {normalizeCode, parseCode} from './lookup.js?v=22';
 import * as D from './data.js?v=22';
-import * as T from './templates.js?v=25';
-import { mountReader, wireLibbyLinks } from './reader.js?v=25';
+import * as T from './templates.js?v=26';
+import { mountReader, wireLibbyLinks } from './reader.js?v=26';
 import { Store } from './store.js?v=22';
 import { icon } from './icons.js?v=22';
 import { createDictation } from './voice.js?v=22';
 import { createScanner, fileToResizedDataUrl, lookupBarcodeOnline, lookupTitleOnline, bestTitleFromOcr } from './scanner.js?v=22';
 import { applyRunAccent } from './theme.js?v=22';
 import { openAutoImport } from './auto-import.js?v=22';
+import { addPanels, updatePanel, removePanel, restorePanel } from './panels.js?v=26';
 
 const ROUTES = ['home', 'runs', 'pull', 'shelf', 'search', 'stats', 'reader'];
 const ROUTE_TITLES = { home: 'Home', runs: 'Library', pull: 'Pull List', shelf: 'TBR', search: 'Search', stats: 'Stats', reader: 'Reader' };
@@ -976,6 +977,19 @@ async function handleClick(event) {
     case 'panel-dot': ui.panelIndex = Number(actionEl.dataset.value) || 0; render(); return;
     case 'panel-open': ui.panelOpen = true; render(); return;
     case 'panel-close': ui.panelOpen = false; render(); return;
+    case 'panel-save': {
+      const caption = document.getElementById('panel-caption-' + id)?.value || '';
+      const tag = document.getElementById('panel-tag-' + id)?.value || '';
+      const result = updatePanel(id, { caption, tag });
+      showToast(result.ok ? 'Panel saved.' : 'Could not save panel here.');
+      render(); return;
+    }
+    case 'panel-delete': {
+      const result = removePanel(id);
+      ui.panelIndex = 0;
+      showToast(result.removed ? 'Panel deleted.' : 'Panel not found.', result.removed ? 'Undo' : '', result.removed ? () => { restorePanel(result.removed); render(); showToast('Panel restored.'); } : null);
+      render(); return;
+    }
     case 'open-notifications': openOverlay('notify'); return;
     case 'close-notifications': closeOverlay(); return;
     case 'done-hero': {
@@ -1422,6 +1436,22 @@ function handleChange(event) {
     if (store.linkRun(runId, targetId)) {
       showToast('Editions linked — combined progress is in Stats.', 'Undo', () => { store.undo(); showToast('Undone.'); });
     }
+    return;
+  }
+
+  if (target.matches('[data-panel-input]')) {
+    const files = [...(target.files || [])].filter(file => file.type.startsWith('image/'));
+    if (!files.length) return;
+    const caption = document.getElementById('panel-new-caption')?.value?.trim() || '';
+    const tag = document.getElementById('panel-new-tag')?.value?.trim() || '';
+    Promise.all(files.map(file => fileToResizedDataUrl(file, 1400, 0.86)
+      .then(image => ({ id: 'panel-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), image, caption, tag, createdAt: new Date().toISOString() }))
+      .catch(() => null))).then(entries => {
+        const result = addPanels(entries.filter(Boolean));
+        ui.panelOpen = true; ui.panelIndex = 0;
+        showToast(result.ok && result.added ? `Added ${result.added} panel${result.added === 1 ? '' : 's'} to your slideshow.` : 'Could not save those panels — storage may be full.');
+        render();
+      });
     return;
   }
 

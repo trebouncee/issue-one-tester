@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { addPanels, loadPanels, updatePanel, removePanel, restorePanel } from '../js/panels.js';
+const data = new Map();
+const storage = { getItem:k=>data.get(k)??null, setItem:(k,v)=>data.set(k,v) };
+const img='data:image/png;base64,iVBORw0KGgo=';
+let r=addPanels([{id:'p1',image:img,caption:'Hope rises',tag:'Hope'}],storage);
+assert.equal(r.ok,true); assert.equal(loadPanels(storage).length,1);
+r=updatePanel('p1',{caption:'Edited',tag:'X-Men'},storage);
+assert.equal(loadPanels(storage)[0].caption,'Edited');
+r=removePanel('p1',storage); assert.equal(loadPanels(storage).length,0); assert.equal(r.removed.id,'p1');
+restorePanel(r.removed,storage); assert.equal(loadPanels(storage).length,1);
+assert.equal(addPanels([{image:'https://example.com/x.jpg'}],storage).added,0);
+console.log('panels-v26 ok');
