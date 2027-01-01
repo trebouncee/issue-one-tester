@@ -1,8 +1,8 @@
 import {decodeBarcode, recognizeImage} from './decode.js?v=22';
 import {normalizeCode, parseCode} from './lookup.js?v=22';
 import * as D from './data.js?v=22';
-import * as T from './templates.js?v=24';
-import { mountReader, wireLibbyLinks } from './reader.js?v=24';
+import * as T from './templates.js?v=25';
+import { mountReader, wireLibbyLinks } from './reader.js?v=25';
 import { Store } from './store.js?v=22';
 import { icon } from './icons.js?v=22';
 import { createDictation } from './voice.js?v=22';
@@ -26,6 +26,9 @@ const ui = {
   scan: { mode: 'cover', status: 'idle', message: '', busy: false },
   data: { mergeText: '', mergePreview: null, error: '', rawRemote: null },
   search: { query: '' },
+  catalog: { query: '', browse: 'character', filter: 'owned' },
+  panelIndex: 0,
+  panelOpen: false,
   activeRunId: null,
   confirm: null,
   showArchivedPull: false,
@@ -129,7 +132,7 @@ function bootExtras() {
         swReloaded = true;
         window.location.reload();
       });
-      navigator.serviceWorker.register('./sw.js?v=24', { scope: './', updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=25', { scope: './', updateViaCache: 'none' })
         .then((reg) => reg.update().catch(() => undefined))
         .catch(() => { /* offline is optional */ });
     });
@@ -966,6 +969,13 @@ async function handleClick(event) {
       applyPendingFocus();
       return;
     }
+    case 'catalog-browse': ui.catalog.browse = actionEl.dataset.value || 'character'; render(); return;
+    case 'catalog-filter': ui.catalog.filter = actionEl.dataset.value || 'owned'; render(); return;
+    case 'panel-prev': ui.panelIndex = (ui.panelIndex || 0) - 1; render(); return;
+    case 'panel-next': ui.panelIndex = (ui.panelIndex || 0) + 1; render(); return;
+    case 'panel-dot': ui.panelIndex = Number(actionEl.dataset.value) || 0; render(); return;
+    case 'panel-open': ui.panelOpen = true; render(); return;
+    case 'panel-close': ui.panelOpen = false; render(); return;
     case 'open-notifications': openOverlay('notify'); return;
     case 'close-notifications': closeOverlay(); return;
     case 'done-hero': {
@@ -1291,6 +1301,14 @@ function handleInput(event) {
     ui.refocus = 'run-search';
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => { render(); }, 140);
+    return;
+  }
+
+  if (target.id === 'catalog-search') {
+    ui.catalog.query = target.value;
+    ui.refocus = 'catalog-search';
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { render(); }, 120);
     return;
   }
 

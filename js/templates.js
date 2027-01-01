@@ -1,6 +1,6 @@
 import { icon } from './icons.js?v=22';
-import { homeDashboard } from './home.js?v=24';
-import { readerViewHTML, readLinksHTML } from './reader.js?v=24';
+import { homeDashboard } from './home.js?v=25';
+import { readerViewHTML, readLinksHTML } from './reader.js?v=25';
 import { LOGO, BUCKET_CHARACTERS, BUCKET_UNIVERSES, BUCKET_STORYLINES } from './assets-data.js?v=22';
 import {
   LANES, LANE_KEYS, CATEGORIES, runProgress, issueLabel, getNextIssue, getRun, getPull,

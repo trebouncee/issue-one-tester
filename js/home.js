@@ -1,102 +1,172 @@
 import * as D from './data.js?v=22';
 import { icon } from './icons.js?v=22';
 
+// E Clean Home (v25): B Cover-Forward Cinema hero + E Catalog/Library +
+// one Favorite Panels slideshow. No rail, no feed clutter,
+// no extra bottom sections. Lots of black breathing room.
 export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
-  const runs=state.runs.filter(r=>!r.archived);
-  const pulls=state.pullItems.filter(p=>!p.archived);
-  const shelf=[...D.physicalRuns(state,false).map(run=>({run,title:run.title,cover:run.cover})),
-    ...state.physicalTbr.items.map(item=>({item,title:item.title,cover:item.cover}))];
-  const tbrCount=shelf.length+(state.physicalTbr.legacyCount||0);
-  const progressText=r=>{
-    const p=D.runProgress(r);
-    return p.total ? p.done+' of '+p.total+' issues' : p.label;
-  };
-  const meter=r=>{
-    const p=D.runProgress(r);
-    return '<div class="home-meter"><span class="home-meter-track" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.percent+'"><i style="width:'+p.percent+'%"></i></span><strong>'+p.percent+'<em>%</em></strong></div>';
-  };
-  const sectionHead=(title,href,label,mark='dot')=>'<div class="home-section-head"><h2><i class="home-mark '+mark+'"></i>'+title+'</h2><a href="#'+href+'">'+label+' '+icon('chevronRight')+'</a></div>';
-  const finished=[];
-  for(const run of runs) {
-    for(const issue of D.countedIssues(run)) if(issue.done) finished.push({run,issue,stamp:Date.parse(issue.doneAt)||0});
-    if(run.lane==='finished' && !D.countedIssues(run).some(i=>i.done)) finished.push({run,issue:null,stamp:0});
+  const runs = state.runs.filter(r => !r.archived);
+  const pulls = state.pullItems.filter(p => !p.archived);
+  const shelfItems = state.physicalTbr.items || [];
+  const shelf = [...D.physicalRuns(state, false).map(run => ({ run, title: run.title, cover: run.cover })),
+    ...shelfItems.map(item => ({ item, title: item.title, cover: item.cover }))];
+  const tbrCount = shelf.length + (state.physicalTbr.legacyCount || 0);
+  const empty = !runs.length && !pulls.length && !tbrCount;
+
+  const finished = [];
+  for (const run of runs) {
+    for (const issue of D.countedIssues(run)) if (issue.done) finished.push({ run, issue, stamp: Date.parse(issue.doneAt) || 0 });
+    if (run.lane === 'finished' && !D.countedIssues(run).some(i => i.done)) finished.push({ run, issue: null, stamp: 0 });
   }
-  finished.sort((a,b)=>b.stamp-a.stamp);
-  const latest=finished[0];
-  let next=D.nextMainRun(state);
-  if(!next) next=['now','next','side'].flatMap(lane=>runs.filter(r=>r.lane===lane && D.getNextIssue(r)))[0]||null;
-  const issue=next && D.getNextIssue(next);
-  const fallback=!issue ? (shelf[0] ? {title:shelf[0].title,cover:shelf[0].cover,route:'shelf'} : pulls[0] ? {title:pulls[0].title,cover:pulls[0].cover,route:'pull'} : null) : null;
-  const active=runs.filter(r=>['now','next','side'].includes(r.lane) && D.runProgress(r).percent>0 && D.runProgress(r).percent<100);
-  const now=new Date(), end=new Date(now);end.setDate(end.getDate()+7);
-  const dated=pulls.some(p=>p.releaseDate);
-  const thisWeek=pulls.filter(p=>{const d=D.parseDateOnly(p.releaseDate);return d && d>=D.parseDateOnly(now) && d<=end;}).length;
-  const preorder=pulls.filter(p=>p.status==='preordered').length;
-  const rail=(items,kind)=>'<div class="home-rail">'+items.map(item=>{
-    const r=kind==='run'?item:item.run;
-    const title=kind==='run'?item.title:item.title, cover=kind==='run'?item.cover:item.cover;
-    const attrs=r?'data-action="open-run" data-run="'+esc(r.id)+'"':'href="#shelf"';
-    const tag=r?'button':'a';
-    return '<'+tag+' class="home-rail-item" '+(r?'type="button" ':'')+attrs+'>'+coverBox(cover,title,'home-rail-cover')+'<span>'+esc(title)+'</span></'+tag+'>';
-  }).join('')+'</div>';
-  const stats='<div class="home-stats">'+[['runs',runs.length,'Library'],['pull',pulls.length,'Pull'],['shelf',tbrCount,'In TBR']].map(([route,count,label])=>'<a href="#'+route+'"><strong>'+count+'</strong><span>'+label+'</span></a>').join('')+'</div>';
-  const empty=!runs.length && !pulls.length && !tbrCount;
-  let body='';
-  if(empty) {
-    body='<div class="home-empty home-onboarding">'+logoMark('home-empty-logo')
-      +'<p class="home-kicker">Reading order first · reader for files you own</p>'
-      +'<h1 id="home-title">Know what to read next.</h1>'
-      +'<p class="home-lead">Track what you own, follow reading orders, and get what to read next.</p>'
-      +'<ol class="home-steps">'
-      +'<li><strong>Add what you own</strong><span>Scan a UPC or cover, or add by name.</span></li>'
-      +'<li><strong>Put it in order</strong><span>Now Reading, Up Next, Side Lane — your order, your pace.</span></li>'
-      +'<li><strong>Check off, get next</strong><span>Finish an issue and Issue One surfaces what\'s next.</span></li>'
-      +'</ol>'
-      +'<p class="home-note"><strong>Now with a reader for files you own.</strong> Upload DRM-free CBZ, PDF or EPUB and read here with your page saved on this device — or jump to Marvel, DC, Libby or Kindle from any book. Catalog lookups just help fill in details; your reading order is the core.</p>'
-      +'<div class="home-empty-actions"><button class="home-primary" data-action="open-quick">'+icon('plus')+' Add your first comic</button><button class="home-outline" data-action="open-auto-import">'+icon('scan')+' Scan UPC or cover</button><a class="home-outline" href="#reader">Open reader</a></div>'
-      +'<p class="home-blank-note">Blank tester — starts at 0 / 0 / 0. Your data stays on this device.</p>'
-      +'</div>'+stats;
+  finished.sort((a, b) => b.stamp - a.stamp);
+  const latest = finished[0];
+  let next = D.nextMainRun(state);
+  if (!next) next = ['now', 'next', 'side'].flatMap(lane => runs.filter(r => r.lane === lane && D.getNextIssue(r)))[0] || null;
+  const issue = next && D.getNextIssue(next);
+  const fallback = !issue ? (shelf[0] ? { title: shelf[0].title, cover: shelf[0].cover, route: 'shelf' } : pulls[0] ? { title: pulls[0].title, cover: pulls[0].cover, route: 'pull' } : null) : null;
+
+  const stats = '<div class="home-stats">' + [['runs', runs.length, 'Library'], ['pull', pulls.length, 'Pull'], ['shelf', tbrCount, 'In TBR']]
+    .map(([route, count, label]) => '<a href="#' + route + '"><strong>' + count + '</strong><span>' + label + '</span></a>').join('') + '</div>';
+
+  // ---- B hero ----
+  let hero;
+  if (issue) {
+    const p = D.runProgress(next);
+    const latestHtml = latest
+      ? '<div class="ec-hero-latest"><span>Latest read</span><strong>' + esc(latest.run.title) + '</strong><small>' +
+        esc((latest.issue ? D.issueLabel(latest.issue) + ' · ' : '') + (D.runProgress(latest.run).total ? D.runProgress(latest.run).done + '/' + D.runProgress(latest.run).total + ' done' : 'Finished')) + '</small></div>'
+      : '<div class="ec-hero-latest"><span>Latest read</span><strong>Nothing finished yet</strong><small>' + p.done + '/' + (p.total || '—') + ' done</small></div>';
+    hero = '<article class="ec-hero" data-hero-stage data-run-id="' + esc(next.id) + '" data-issue-id="' + esc(issue.id) + '" tabindex="0" aria-label="Next issue. Swipe or double-click to mark read.">'
+      + '<div class="ec-hero-main"><p class="ec-hero-kicker">' + esc(D.issueLabel(issue)) + ' · NEXT ISSUE</p>'
+      + '<h1 id="home-title" class="ec-hero-title">' + esc(next.title) + '</h1>'
+      + (next.creator ? '<p class="ec-hero-creator">' + esc(next.creator) + '</p>' : '') + '</div>'
+      + '<div class="ec-hero-side">' + latestHtml
+      + '<button type="button" class="ec-continue" data-action="home-continue" data-run="' + esc(next.id) + '" data-issue="' + esc(issue.id) + '">Continue ›</button>'
+      + '<button type="button" class="ec-mark-read" data-action="done-hero" data-run="' + esc(next.id) + '" data-issue="' + esc(issue.id) + '">Mark read</button>'
+      + '</div></article>';
+  } else if (fallback) {
+    hero = '<a class="ec-hero ec-hero-link" href="#' + fallback.route + '"><div class="ec-hero-main">'
+      + '<p class="ec-hero-kicker">NEXT ISSUE</p><h1 id="home-title" class="ec-hero-title">' + esc(fallback.title) + '</h1></div>'
+      + '<div class="ec-hero-side"><div class="ec-hero-latest"><span>Up next</span><strong>Open ' + (fallback.route === 'shelf' ? 'TBR' : 'Pull') + '</strong></div>'
+      + '<span class="ec-continue">Continue ›</span></div></a>';
   } else {
-    if(latest) {
-      const label=latest.issue?D.issueLabel(latest.issue):'Finished';
-      const when=latest.stamp?D.formatRelativeDay(new Date(latest.stamp)):'Date unavailable';
-      body+=sectionHead('Latest read','runs','View history')+
-        '<button type="button" class="home-latest home-card" data-action="open-run" data-run="'+esc(latest.run.id)+'">'+coverBox(latest.run.cover,latest.run.title,'home-latest-cover')+
-        '<span class="home-card-info"><strong>'+esc(latest.run.title+' '+label)+'</strong><small>Finished · '+esc(when)+' · '+esc(progressText(latest.run))+'</small>'+meter(latest.run)+'</span>'+icon('chevronRight')+'</button>';
-    }
-    body+='<div class="home-next-head"><h1 id="home-title">Next issue<i></i></h1><a href="#runs">See all '+icon('chevronRight')+'</a></div>';
-    if(issue) {
-      body+='<article class="home-next home-card"><div class="home-cover-stage" data-hero-stage data-run-id="'+esc(next.id)+'" data-issue-id="'+esc(issue.id)+'" tabindex="0" aria-label="Next issue. Swipe or double-click to mark read."><div data-hero-card>'+coverBox(next.cover,next.title,'home-next-cover')+'</div></div>'+
-        '<div class="home-card-info"><span class="home-kicker">Continue</span><h2>'+esc(next.title+' '+D.issueLabel(issue))+'</h2>'+
-        (next.creator?'<p>'+esc(next.creator)+'</p>':'')+'<small>'+esc(progressText(next))+'</small>'+meter(next)+
-        '<div class="home-next-actions"><button class="home-primary" data-action="home-continue" data-run="'+esc(next.id)+'" data-issue="'+esc(issue.id)+'">Continue '+icon('arrowRight')+'</button>'+
-        '<button class="home-outline" data-action="done-hero" data-run="'+esc(next.id)+'" data-issue="'+esc(issue.id)+'">Mark read</button></div></div></article>';
-    } else if(fallback) {
-      body+='<a class="home-next home-card" href="#'+fallback.route+'">'+coverBox(fallback.cover,fallback.title,'home-next-cover')+'<div class="home-card-info"><span class="home-kicker">Up next</span><h2>'+esc(fallback.title)+'</h2><small>Open '+(fallback.route==='shelf'?'TBR':'Pull')+'</small></div></a>';
-    } else body+='<p class="home-muted">No next issue tracked yet.</p>';
-    const rec=D.nextReads(state,8);
-    if(rec.source && rec.items.length) {
-      body+=sectionHead('Read next','runs','Library')+
-        '<p class="home-rec-source">Finished <strong>'+esc(rec.source.title)+'</strong>'+(rec.pathLabel?' · '+esc(rec.pathLabel):'')+'</p>'+
-        '<div class="rec-list home-rec-list">'+rec.items.map(item=>{
-          const marker=item.kind==='path'?String(item.step):item.kind==='library'?'✓':'★';
-          const kind=item.kind==='path'?(item.step===1?'Direct follow-up':'Step '+item.step+' on the path'):item.kind==='library'?'Already in your library':'More in this universe';
-          const actions=item.inLibrary
-            ? '<button type="button" class="home-primary rec-btn" data-action="open-run" data-run="'+esc(item.inLibrary)+'">Open in Library</button>'
-            : '<button type="button" class="home-primary rec-btn" data-action="rec-add" data-rec-mode="run" data-rec-title="'+esc(item.title)+'" data-rec-creator="'+esc(item.creator)+'" data-rec-category="'+esc(item.category)+'" data-rec-note="'+esc('Read next after '+rec.source.title+' — '+item.why)+'">+ Library</button>'+
-              '<button type="button" class="home-outline rec-btn" data-action="rec-add" data-rec-mode="pull" data-rec-title="'+esc(item.title)+'" data-rec-note="'+esc('Read next after '+rec.source.title)+'">Pull</button>'+
-              '<button type="button" class="home-outline rec-btn" data-action="rec-add" data-rec-mode="shelf" data-rec-title="'+esc(item.title)+'" data-rec-note="'+esc('Read next after '+rec.source.title)+'">TBR</button>';
-          return '<article class="rec-card"><span class="rec-marker" aria-hidden="true">'+esc(marker)+'</span><div class="rec-main">'+
-            '<p class="rec-kind"><i class="rec-dot" aria-hidden="true"></i>'+esc(kind)+(item.detail?' · '+esc(item.detail):'')+'</p>'+
-            '<h3 class="rec-title">'+esc(item.title)+'</h3>'+(item.creator?'<p class="rec-creator">'+esc(item.creator)+'</p>':'')+
-            '<p class="rec-why">'+esc(item.why)+'</p>'+
-            '<div class="rec-actions">'+actions+'</div></div></article>';
-        }).join('')+'</div>';
-    }
-    if(shelf.length) body+=sectionHead('TBR shelf','shelf','View all ('+tbrCount+')')+rail(shelf,'shelf');
-    body+=stats;
-    if(active.length) body+=sectionHead('Continue reading','runs','View all','dash')+rail(active,'run');
-    body+='<div class="home-pull-strip"><a href="#pull"><span>Pull</span><strong>'+pulls.length+' '+(pulls.length===1?'issue':'issues')+'</strong><small>Active pull list</small></a><a href="#pull"><span>'+(dated?'This week':'Preordered')+'</span><strong>'+(dated?thisWeek+' new':preorder+' preordered')+'</strong><small>'+(dated?'Releasing in the next 7 days':'On your pull list')+'</small></a></div>';
+    hero = '<article class="ec-hero ec-hero-empty"><div class="ec-hero-main">'
+      + '<p class="ec-hero-kicker">NEXT ISSUE</p>'
+      + '<h1 id="home-title" class="ec-hero-title">Your next issue will live here</h1>'
+      + '<p class="ec-hero-creator">Add a comic and Issue One surfaces what to read next.</p></div>'
+      + '<div class="ec-hero-side"><div class="ec-hero-latest"><span>Latest read</span><strong>Nothing yet</strong><small>0/0 done</small></div>'
+      + '<button type="button" class="ec-continue" data-action="open-quick">Add your first comic ›</button></div></article>';
   }
-  return '<section class="view home-dashboard" aria-labelledby="home-title"><p class="home-day">'+esc(ui.todayLabel || '')+'</p>'+body+'</section>';
+
+  // ---- Onboarding (blank only, copy preserved) ----
+  const onboarding = empty
+    ? '<div class="home-empty home-onboarding">' + logoMark('home-empty-logo')
+      + '<p class="home-kicker">Reading order first · reader for files you own</p>'
+      + '<h2 class="ec-onboard-title">Know what to read next.</h2>'
+      + '<p class="home-lead">Track what you own, follow reading orders, and get what to read next.</p>'
+      + '<ol class="home-steps">'
+      + '<li><strong>Add what you own</strong><span>Scan a UPC or cover, or add by name.</span></li>'
+      + '<li><strong>Put it in order</strong><span>Now Reading, Up Next, Side Lane — your order, your pace.</span></li>'
+      + '<li><strong>Check off, get next</strong><span>Finish an issue and Issue One surfaces what\'s next.</span></li>'
+      + '</ol>'
+      + '<p class="home-note"><strong>Now with a reader for files you own.</strong> Upload DRM-free CBZ, PDF or EPUB and read here with your page saved on this device — or jump to Marvel, DC, Libby or Kindle from any book. Catalog lookups just help fill in details; your reading order is the core.</p>'
+      + '<div class="home-empty-actions"><button class="home-primary" data-action="open-quick">' + icon('plus') + ' Add your first comic</button><button class="home-outline" data-action="open-auto-import">' + icon('scan') + ' Scan UPC or cover</button><a class="home-outline" href="#reader">Open reader</a></div>'
+      + '<p class="home-blank-note">Blank tester — starts at 0 / 0 / 0. Your data stays on this device.</p>'
+      + '</div>' + stats
+    : '';
+
+  // ---- E Catalog ----
+  const cat = ui.catalog || { query: '', browse: 'character', filter: 'owned' };
+  const items = [];
+  for (const run of runs) {
+    const p = D.runProgress(run);
+    const isRead = run.lane === 'finished' || (p.total > 0 && p.done >= p.total);
+    items.push({
+      kind: 'run', id: run.id, title: run.title, cover: run.cover, creator: run.creator || '',
+      category: run.category || '', tags: (run.tags || []).join(' '), note: run.note || '',
+      label: (D.getNextIssue(run) ? D.issueLabel(D.getNextIssue(run)) : (isRead ? 'READ' : 'VOL. 1')),
+      badge: isRead ? 'READ' : (D.isPhysicalRun(run) ? 'OWNED' : 'OWNED'),
+      filter: isRead ? 'read' : 'owned', percent: p.percent
+    });
+  }
+  for (const pull of pulls) items.push({
+    kind: 'pull', id: pull.id, title: pull.title, cover: pull.cover, creator: pull.creator || '',
+    category: pull.category || '', tags: '', note: pull.note || '',
+    label: pull.issueLabel || 'PULL', badge: 'PULL', filter: 'pull', percent: 0
+  });
+  for (const item of shelfItems) items.push({
+    kind: 'shelf', id: item.id, title: item.title, cover: item.cover, creator: item.creator || '',
+    category: item.category || '', tags: '', note: item.note || '',
+    label: item.issueLabel || 'TBR', badge: 'TBR', filter: 'tbr', percent: 0
+  });
+
+  const q = String(cat.query || '').trim().toLowerCase();
+  const browseField = it => cat.browse === 'creator' ? it.creator
+    : cat.browse === 'universe' ? (it.category + ' ' + it.title)
+    : cat.browse === 'storyline' ? (it.tags + ' ' + it.note + ' ' + it.title)
+    : (it.title + ' ' + it.tags); // character
+  let shown = items.filter(it => it.filter === cat.filter);
+  if (q) shown = shown.filter(it => (it.title + ' ' + it.creator + ' ' + browseField(it)).toLowerCase().includes(q));
+  // When a filter is empty but library isn't, still show honest empty state.
+  const chip = (group, value, label) =>
+    '<button type="button" class="ec-chip' + (cat[group] === value ? ' is-active' : '') + '" data-action="catalog-' + group + '" data-value="' + value + '" aria-pressed="' + (cat[group] === value) + '">' + label + '</button>';
+  const grid = shown.length
+    ? '<div class="ec-grid">' + shown.slice(0, 24).map(it => {
+        const inner = '<span class="ec-cover-wrap">' + coverBox(it.cover, it.title, 'ec-cover')
+          + '<span class="ec-cover-label">' + esc(it.label) + '</span><span class="ec-badge ec-badge-' + it.badge.toLowerCase() + '">' + it.badge + '</span></span>'
+          + '<span class="ec-item-title">' + esc(it.title) + '</span>'
+          + '<span class="ec-progress"><i style="width:' + Math.max(0, Math.min(100, it.percent || 0)) + '%"></i></span>';
+        return it.kind === 'run'
+          ? '<button type="button" class="ec-item" data-action="open-run" data-run="' + esc(it.id) + '">' + inner + '</button>'
+          : '<a class="ec-item" href="#' + (it.kind === 'pull' ? 'pull' : 'shelf') + '">' + inner + '</a>';
+      }).join('') + '</div>'
+    : '<p class="ec-empty">' + (empty
+        ? 'Your catalog is empty — add what you own and covers land here.'
+        : 'Nothing in ' + esc(cat.filter.toUpperCase()) + (q ? ' matches “' + esc(cat.query) + '”' : '') + ' yet.') + '</p>';
+  const catalog = '<section class="ec-catalog" aria-label="Catalog">'
+    + '<div class="ec-section-head"><h2>Catalog</h2><a href="#runs">Library ›</a></div>'
+    + '<input id="catalog-search" class="ec-search" type="search" placeholder="Search runs, issues, creators" value="' + esc(cat.query || '') + '" aria-label="Search catalog" autocomplete="off">'
+    + '<div class="ec-chips" role="group" aria-label="Browse by">' + chip('browse', 'character', 'Character') + chip('browse', 'universe', 'Universe') + chip('browse', 'storyline', 'Storyline') + chip('browse', 'creator', 'Creator') + '</div>'
+    + '<div class="ec-chips ec-chips-filter" role="group" aria-label="Filter">' + chip('filter', 'owned', 'Owned') + chip('filter', 'pull', 'Pull') + chip('filter', 'tbr', 'TBR') + chip('filter', 'read', 'Read')
+    + '<a class="ec-next-up" href="#runs">Next up ›</a></div>'
+    + grid + '</section>';
+
+  // ---- Favorite Panels slideshow ----
+  const art = [...runs, ...pulls, ...shelfItems].filter(x => x.cover).slice(0, 9);
+  const slides = art.length
+    ? [0, 1, 2].map(i => {
+        const trio = [art[(i * 3) % art.length], art[(i * 3 + 1) % art.length], art[(i * 3 + 2) % art.length]];
+        return { trio, caption: '“Favorite panel”', source: trio[0].title };
+      })
+    : [
+        { trio: [], caption: '“Hope rises.”', source: 'Your favorite panels will live here', tone: 'ec-tone-a' },
+        { trio: [], caption: 'Save the panels that hit.', source: 'Panel space coming soon', tone: 'ec-tone-b' },
+        { trio: [], caption: 'Tap to open your panel space.', source: 'Placeholder — no panels saved yet', tone: 'ec-tone-c' }
+      ];
+  const idx = ((ui.panelIndex || 0) % slides.length + slides.length) % slides.length;
+  const slide = slides[idx];
+  const triptych = slide.trio.length
+    ? '<div class="ec-triptych">' + slide.trio.map(x => coverBox(x.cover, x.title, 'ec-panel-art')).join('') + '</div>'
+    : '<div class="ec-triptych ec-triptych-empty ' + (slide.tone || '') + '" aria-hidden="true"><span></span><span></span><span></span></div>';
+  const panels = '<section class="ec-panels" aria-label="Favorite Panels">'
+    + '<div class="ec-section-head"><h2>Favorite Panels</h2><button type="button" class="ec-open-panels" data-action="panel-open">Open panel space ›</button></div>'
+    + '<div class="ec-slideshow">'
+    + '<button type="button" class="ec-slide-main" data-action="panel-open" aria-label="Open panel space">' + triptych
+    + '<span class="ec-panel-tag">FAVORITE PANEL</span>'
+    + '<span class="ec-panel-caption"><strong>' + esc(slide.caption) + '</strong><small>' + esc(slide.source) + ' · tap to open</small></span></button>'
+    + '<button type="button" class="ec-arrow ec-arrow-prev" data-action="panel-prev" aria-label="Previous panel">‹</button>'
+    + '<button type="button" class="ec-arrow ec-arrow-next" data-action="panel-next" aria-label="Next panel">›</button>'
+    + '<div class="ec-dots">' + slides.map((_, i) =>
+        '<button type="button" class="ec-dot' + (i === idx ? ' is-active' : '') + '" data-action="panel-dot" data-value="' + i + '" aria-label="Panel ' + (i + 1) + '"></button>').join('') + '</div>'
+    + '</div><p class="ec-panels-note">Slideshow on Home · tap opens your panel space</p></section>';
+
+  const placeholder = ui.panelOpen
+    ? '<div class="ec-panel-sheet" role="dialog" aria-modal="true" aria-label="Panel space">'
+      + '<div class="ec-panel-sheet-card"><p class="home-kicker">Favorite Panels</p><h2>Panel space coming soon</h2>'
+      + '<p>Your favorite panels will live here. This is a placeholder — panel saving isn\'t built yet, and nothing has been saved.</p>'
+      + '<button type="button" class="home-primary" data-action="panel-close">Back to Home</button></div></div>'
+    : '';
+
+  return '<section class="view home-dashboard ec-home" aria-labelledby="home-title">'
+    + hero + onboarding + catalog + panels + placeholder + '</section>';
 }
