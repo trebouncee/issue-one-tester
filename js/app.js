@@ -1,7 +1,7 @@
 import {decodeBarcode, recognizeImage} from './decode.js?v=22';
 import {normalizeCode, parseCode} from './lookup.js?v=22';
 import * as D from './data.js?v=22';
-import * as T from './templates.js?v=26';
+import * as T from './templates.js?v=27';
 import { mountReader, wireLibbyLinks } from './reader.js?v=26';
 import { Store } from './store.js?v=22';
 import { icon } from './icons.js?v=22';

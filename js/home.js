@@ -1,8 +1,9 @@
 import * as D from './data.js?v=22';
 import { icon } from './icons.js?v=22';
 import { loadPanels } from './panels.js?v=26';
+import { HERO_FALLBACK_ART } from './hero-art.js?v=27';
 
-// E Clean Home (v26 panel upload): B Cover-Forward Cinema hero + E Catalog/Library +
+// E Clean Home (v27 D Triptych Panels hero): dynamic comic strips + E Catalog/Library +
 // one Favorite Panels slideshow. No rail, no feed clutter,
 // no extra bottom sections. Lots of black breathing room.
 export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
@@ -29,7 +30,22 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
   const stats = '<div class="home-stats">' + [['runs', runs.length, 'Library'], ['pull', pulls.length, 'Pull'], ['shelf', tbrCount, 'In TBR']]
     .map(([route, count, label]) => '<a href="#' + route + '"><strong>' + count + '</strong><span>' + label + '</span></a>').join('') + '</div>';
 
-  // ---- B hero ----
+  // ---- D Triptych Panels hero (v27) ----
+  const heroFallbackArt = HERO_FALLBACK_ART;
+  const heroArtHtml = (preferred = []) => {
+    const pool = [];
+    const seen = new Set();
+    for (const entry of [...preferred, ...runs, ...pulls, ...shelfItems]) {
+      const src = entry && typeof entry === 'object' ? entry.cover : entry;
+      const title = entry && typeof entry === 'object' ? entry.title : 'Comic art';
+      if (!src || seen.has(src)) continue;
+      seen.add(src); pool.push({ src, title: title || 'Comic art' });
+    }
+    const strips = [0, 1, 2].map(i => pool[i] || { src: heroFallbackArt[i], title: 'Dynamic comic panel art' });
+    return '<div class="ec-hero-art" aria-hidden="true">'
+      + strips.map(strip => coverBox(strip.src, strip.title, 'ec-hero-strip')).join('')
+      + '</div><div class="ec-hero-scrim" aria-hidden="true"></div>';
+  };
   let hero;
   if (issue) {
     const p = D.runProgress(next);
@@ -37,26 +53,31 @@ export function homeDashboard(state, ui, { esc, coverBox, logoMark }) {
       ? '<div class="ec-hero-latest"><span>Latest read</span><strong>' + esc(latest.run.title) + '</strong><small>' +
         esc((latest.issue ? D.issueLabel(latest.issue) + ' · ' : '') + (D.runProgress(latest.run).total ? D.runProgress(latest.run).done + '/' + D.runProgress(latest.run).total + ' done' : 'Finished')) + '</small></div>'
       : '<div class="ec-hero-latest"><span>Latest read</span><strong>Nothing finished yet</strong><small>' + p.done + '/' + (p.total || '—') + ' done</small></div>';
-    hero = '<article class="ec-hero" data-hero-stage data-run-id="' + esc(next.id) + '" data-issue-id="' + esc(issue.id) + '" tabindex="0" aria-label="Next issue. Swipe or double-click to mark read.">'
-      + '<div class="ec-hero-main"><p class="ec-hero-kicker">' + esc(D.issueLabel(issue)) + ' · NEXT ISSUE</p>'
-      + '<h1 id="home-title" class="ec-hero-title">' + esc(next.title) + '</h1>'
-      + (next.creator ? '<p class="ec-hero-creator">' + esc(next.creator) + '</p>' : '') + '</div>'
-      + '<div class="ec-hero-side">' + latestHtml
-      + '<button type="button" class="ec-continue" data-action="home-continue" data-run="' + esc(next.id) + '" data-issue="' + esc(issue.id) + '">Continue ›</button>'
-      + '<button type="button" class="ec-mark-read" data-action="done-hero" data-run="' + esc(next.id) + '" data-issue="' + esc(issue.id) + '">Mark read</button>'
-      + '</div></article>';
+    hero = '<article class="ec-hero ec-hero-triptych" data-hero-stage data-run-id="' + esc(next.id) + '" data-issue-id="' + esc(issue.id) + '" tabindex="0" aria-label="Next issue. Swipe or double-click to mark read.">'
+      + heroArtHtml([next, latest && latest.run])
+      + '<div class="ec-hero-content"><p class="ec-hero-kicker">' + esc(D.issueLabel(issue)) + ' · NEXT ISSUE</p>'
+      + '<div class="ec-hero-bottom"><h1 id="home-title" class="ec-hero-title">' + esc(next.title) + '</h1>'
+      + (next.creator ? '<p class="ec-hero-creator">' + esc(next.creator) + '</p>' : '')
+      + latestHtml
+      + '<div class="ec-hero-actions"><button type="button" class="ec-continue" data-action="home-continue" data-run="' + esc(next.id) + '" data-issue="' + esc(issue.id) + '">Continue ›</button>'
+      + '<button type="button" class="ec-mark-read" data-action="done-hero" data-run="' + esc(next.id) + '" data-issue="' + esc(issue.id) + '">Mark read</button></div>'
+      + '</div></div></article>';
   } else if (fallback) {
-    hero = '<a class="ec-hero ec-hero-link" href="#' + fallback.route + '"><div class="ec-hero-main">'
-      + '<p class="ec-hero-kicker">NEXT ISSUE</p><h1 id="home-title" class="ec-hero-title">' + esc(fallback.title) + '</h1></div>'
-      + '<div class="ec-hero-side"><div class="ec-hero-latest"><span>Up next</span><strong>Open ' + (fallback.route === 'shelf' ? 'TBR' : 'Pull') + '</strong></div>'
-      + '<span class="ec-continue">Continue ›</span></div></a>';
+    hero = '<a class="ec-hero ec-hero-triptych ec-hero-link" href="#' + fallback.route + '">'
+      + heroArtHtml([fallback])
+      + '<div class="ec-hero-content"><p class="ec-hero-kicker">NEXT ISSUE</p>'
+      + '<div class="ec-hero-bottom"><h1 id="home-title" class="ec-hero-title">' + esc(fallback.title) + '</h1>'
+      + '<div class="ec-hero-latest"><span>Up next</span><strong>Open ' + (fallback.route === 'shelf' ? 'TBR' : 'Pull') + '</strong></div>'
+      + '<div class="ec-hero-actions"><span class="ec-continue">Continue ›</span></div></div></div></a>';
   } else {
-    hero = '<article class="ec-hero ec-hero-empty"><div class="ec-hero-main">'
-      + '<p class="ec-hero-kicker">NEXT ISSUE</p>'
-      + '<h1 id="home-title" class="ec-hero-title">Your next issue will live here</h1>'
-      + '<p class="ec-hero-creator">Add a comic and Issue One surfaces what to read next.</p></div>'
-      + '<div class="ec-hero-side"><div class="ec-hero-latest"><span>Latest read</span><strong>Nothing yet</strong><small>0/0 done</small></div>'
-      + '<button type="button" class="ec-continue" data-action="open-quick">Add your first comic ›</button></div></article>';
+    hero = '<article class="ec-hero ec-hero-triptych ec-hero-empty">'
+      + heroArtHtml([])
+      + '<div class="ec-hero-content"><p class="ec-hero-kicker">NEXT ISSUE</p>'
+      + '<div class="ec-hero-bottom"><h1 id="home-title" class="ec-hero-title">Your next issue will live here</h1>'
+      + '<p class="ec-hero-creator">Add a comic and Issue One surfaces what to read next.</p>'
+      + '<div class="ec-hero-latest"><span>Latest read</span><strong>Nothing yet</strong><small>0/0 done</small></div>'
+      + '<div class="ec-hero-actions"><button type="button" class="ec-continue" data-action="open-quick">Add your first comic ›</button></div>'
+      + '</div></div></article>';
   }
 
   // ---- Onboarding (blank only, copy preserved) ----
