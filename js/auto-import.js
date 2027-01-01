@@ -1,7 +1,7 @@
-import {parseReceipt} from './receipt.js?v=19';
-import {decodeBarcode, recognizeImage} from './decode.js?v=19';
-import {normalizeCode, parseCode} from './lookup.js?v=19';
-import { lookupBarcodeOnline } from './scanner.js?v=19';
+import {parseReceipt} from './receipt.js?v=20';
+import {decodeBarcode, recognizeImage} from './decode.js?v=20';
+import {normalizeCode, parseCode} from './lookup.js?v=20';
+import { lookupBarcodeOnline } from './scanner.js?v=20';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
