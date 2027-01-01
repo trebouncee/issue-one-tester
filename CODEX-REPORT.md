@@ -125,3 +125,13 @@ HTTPS push failed because Git could not read a GitHub username. The existing rep
 - `tests/receipt.mjs`
 - `tests/scan-import.mjs`
 - `tests/upc-759606091348.png`
+
+## v19
+
+Replaced the square logo with a clipped transparent SVG book mark. Increased segmentation sensitivity and cap, added contrast and two-direction OCR, similarity filtering, raw readings and completeness indicators. Metadata remains limited to fields returned by catalogs. Existing scanner manual entry remains available.
+
+Exact shelf photos were processed for segmentation using tests/shelf-metrics.py and 1800px BMP exports. Browser OCR and per-title correct/partial/wrong/missed counts remain unverified. No v19 browser screenshots were captured.
+
+## Brain assessment
+
+Start with a hosted vision model and comics catalog retrieval, followed by human confirmation. A local Ollama vision prototype can test workflows but depends on model size, hardware and recognition quality. Fine-tune later with labeled examples. Training from scratch is impractical here. Forwarded email intake, account access, retention controls, catalog credentials and ongoing model/catalog costs require a backend. These are not implemented.
