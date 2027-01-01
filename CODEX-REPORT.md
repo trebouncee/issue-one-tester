@@ -135,3 +135,13 @@ Exact shelf photos were processed for segmentation using tests/shelf-metrics.py 
 ## Brain assessment
 
 Start with a hosted vision model and comics catalog retrieval, followed by human confirmation. A local Ollama vision prototype can test workflows but depends on model size, hardware and recognition quality. Fine-tune later with labeled examples. Training from scratch is impractical here. Forwarded email intake, account access, retention controls, catalog credentials and ongoing model/catalog costs require a backend. These are not implemented.
+
+## v20
+
+The uploaded SVG logo depended on an external asset path. The book mark is now a cropped, transparent PNG embedded in the JavaScript logo constant. The local browser rendered sidebar and Home marks. Console warnings/errors were empty in the checked preview. The boot image also uses the PNG asset.
+
+Manual ISBN Add automatically looked up 9781401245252 and populated Watchmen and DC Comics. The scanner modal exposed Enter UPC or ISBN and Look up UPC. Completeness and missing fields appeared in the queue.
+
+Both exact shelf photos were uploaded in the local browser. Shelf one showed 27 segments. Shelf two showed 27 segments at the observed snapshot. Neither OCR pass was run to completion, so correct/partial/wrong candidate counts are unverified. The existing Watchmen candidate remained in the queue and is unrelated to the shelf photos. Screenshots are in qa-v20/. No entries were saved. The local Home remained 0/0/0.
+
+The segmentation and OCR changes remain heuristic. Live deployment was not attempted. Personal files were untouched.
